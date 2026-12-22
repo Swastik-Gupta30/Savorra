@@ -1,4 +1,4 @@
-import type { AuthContext, Position, Services } from '@twiggy/core';
+import type { AuthContext, Position, Seen, Services } from '@twiggy/core';
 import type { LiveEvent } from '@twiggy/schemas';
 import type { Request, Response } from 'express';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -26,7 +26,7 @@ export async function streamChanges(
   });
   res.write('retry: 1000\n\n');
 
-  const lastEvent = Number.parseInt(req.get('last-event-id') ?? '', 10);
+  const seen = readId(req.get('last-event-id'));
   let position: Position | null = null;
   const started = Date.now();
   let lastSent = started;
@@ -35,10 +35,10 @@ export async function streamChanges(
       const found: { events: LiveEvent[]; position: Position } = await changes.since(
         ctx,
         position,
-        Number.isNaN(lastEvent) ? null : lastEvent,
+        seen,
       );
       position = found.position;
-      for (const event of found.events) res.write(format(event));
+      for (const event of found.events) res.write(format(event, found.position));
       if (found.events.length > 0) lastSent = Date.now();
       else if (Date.now() - lastSent >= HEARTBEAT_MS) {
         res.write(': still here\n\n');
@@ -53,5 +53,13 @@ export async function streamChanges(
   res.end();
 }
 
-const format = (event: LiveEvent): string =>
-  `${'id' in event ? `id: ${event.id}\n` : ''}event: ${event.event}\ndata: ${JSON.stringify(event.data)}\n\n`;
+/** The id says how far the listener has got. The browser sends the last one when it reconnects. */
+const format = ({ event, data }: LiveEvent, { orderEvent, guardrailEvent }: Position): string =>
+  `id: ${orderEvent}-${guardrailEvent}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+function readId(id: string | undefined): Seen | null {
+  const [, order, guardrail] = /^(\d{1,9})-(\d{1,9})$/.exec(id ?? '') ?? [];
+  return order && guardrail
+    ? { orderEvent: Number(order), guardrailEvent: Number(guardrail) }
+    : null;
+}

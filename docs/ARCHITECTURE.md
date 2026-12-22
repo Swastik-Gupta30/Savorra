@@ -265,7 +265,7 @@ These numbers came out of profiling the dataset. Under a strict "total includes 
 ## 8. Realtime and eventing
 
 - Events are not pushed between processes: the request that changes a cart and the request streaming to the browser may run on different instances.
-- `GET /api/stream` (session- or bearer-authenticated SSE) reads the user's cart version, new `order_events` and new `guardrail_events` from Postgres every 2 s and sends what changed, with heartbeats every 15 s and a `Last-Event-ID` replay for order events.
+- `GET /api/stream` (session- or bearer-authenticated SSE) reads the user's cart version, new `order_events` and new `guardrail_events` from Postgres every 2 s and sends what changed, with heartbeats every 15 s and a `Last-Event-ID` replay for order events and refusals.
 - A stream ends itself after 4 minutes (the function limit is 300 s) and the browser's `EventSource` reconnects. The web app closes the stream while the tab is hidden, so an idle tab doesn't use up function or database quota.
 - `LISTEN/NOTIFY` is not used: it doesn't work through a pooled connection.
 

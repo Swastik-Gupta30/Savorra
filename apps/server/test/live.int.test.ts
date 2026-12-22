@@ -77,6 +77,33 @@ describe('live updates', () => {
     again.stop();
   });
 
+  it('sends a refusal that happened while the browser was reconnecting, but only once', async () => {
+    const token = await server.token(veg);
+    const live = await listen(token);
+    const { id } = await live.next('cart.updated');
+    live.stop();
+    const claude = await server.assistant(token);
+    await claude.refused('add_to_cart', { dish_id: 'D0156' }); // peanut chikki
+
+    const again = await listen(token, id);
+    const missed = await again.next('guardrail.triggered');
+    expect(missed.data.kind).toBe('ALLERGEN_BLOCK');
+    again.stop();
+
+    // Not to someone who has seen it, or who opens the page afresh.
+    for (const seen of [missed.id, undefined]) {
+      const later = await listen(token, seen);
+      await claude.ok('add_to_cart', { dish_id: 'D2707' });
+      await expect(
+        Promise.race([
+          later.next('guardrail.triggered').then(() => 'refusal'),
+          new Promise((done) => setTimeout(() => done('nothing'), 300)),
+        ]),
+      ).resolves.toBe('nothing');
+      later.stop();
+    }
+  });
+
   it("never shows another user's changes", async () => {
     const [mine, theirs] = [await server.token(veg), await server.token(veg)];
     const live = await listen(mine);

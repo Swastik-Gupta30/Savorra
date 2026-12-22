@@ -13,6 +13,8 @@ export interface Position {
   orderEvent: number;
   guardrailEvent: number;
 }
+/** What a listener that connects again has already been told. */
+export type Seen = Pick<Position, 'orderEvent' | 'guardrailEvent'>;
 
 /**
  * What changed for one user, from any client: this browser, another tab or an AI assistant. It is
@@ -48,12 +50,12 @@ export function changeService(deps: Deps, cart: ReturnType<typeof cartService>) 
   return {
     /**
      * A first look sends the cart and every order on its way, so a listener starts up to date.
-     * With `after`, orders that moved on since that event are sent too.
+     * With `after`, orders that moved on and refusals since then are sent too.
      */
     async since(
       ctx: AuthContext,
       position: Position | null,
-      after: number | null = null,
+      after: Seen | null = null,
     ): Promise<{ events: LiveEvent[]; position: Position }> {
       await settleDue(deps, ctx);
       const next = await marks(ctx);
@@ -61,7 +63,7 @@ export function changeService(deps: Deps, cart: ReturnType<typeof cartService>) 
       if (next.cart !== position?.cart)
         events.push({ event: 'cart.updated', data: await cart.view(ctx) });
 
-      const seen = position?.orderEvent ?? after ?? next.orderEvent;
+      const seen = (position ?? after ?? next).orderEvent;
       if (!position || next.orderEvent > seen) {
         const moved = db
           .select({ id: orderEvents.orderId })
@@ -83,21 +85,17 @@ export function changeService(deps: Deps, cart: ReturnType<typeof cartService>) 
         for (const { id } of rows)
           events.push({
             event: 'order.updated',
-            id: next.orderEvent,
             data: await orderView(deps, db, ctx, id),
           });
       }
 
-      if (position && next.guardrailEvent > position.guardrailEvent) {
+      // Someone who opens the page afresh isn't shown old refusals.
+      const told = (position ?? after ?? next).guardrailEvent;
+      if (next.guardrailEvent > told) {
         const rows = await db
           .select()
           .from(guardrailEvents)
-          .where(
-            and(
-              eq(guardrailEvents.userId, ctx.userId),
-              gt(guardrailEvents.id, position.guardrailEvent),
-            ),
-          )
+          .where(and(eq(guardrailEvents.userId, ctx.userId), gt(guardrailEvents.id, told)))
           .orderBy(asc(guardrailEvents.id));
         for (const row of rows) events.push({ event: 'guardrail.triggered', data: eventView(row) });
       }

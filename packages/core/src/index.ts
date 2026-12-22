@@ -13,7 +13,7 @@ import { orderService } from './orders';
 import { countRequest, type RateLimit } from './rate-limit';
 
 export { SESSION_DAYS } from './accounts';
-export type { Position } from './changes';
+export type { Position, Seen } from './changes';
 export type { AuthContext, CoreConfig, Deps } from './context';
 export { TwiggyError } from './errors';
 export type { Turn, TurnResult } from './conversations';

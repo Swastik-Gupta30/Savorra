@@ -13,5 +13,5 @@ export type GuardrailOut = z.output<typeof guardrailOut>;
 /** What `GET /api/stream` sends (docs/API_SPECIFICATION.md §4.6). */
 export type LiveEvent =
   | { event: 'cart.updated'; data: CartOut }
-  | { event: 'order.updated'; id: number; data: OrderOut }
+  | { event: 'order.updated'; data: OrderOut }
   | { event: 'guardrail.triggered'; data: GuardrailOut };
