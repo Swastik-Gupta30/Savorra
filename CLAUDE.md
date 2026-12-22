@@ -16,7 +16,7 @@ Do not spend time estimating hypothetical paid-provider costs.
 
 ### Git Branching
 
-Always work directly on the `main` branch. Do not create or switch to feature branches. Commit and push all completed work directly to `origin/main`.
+Always work directly on the `main` branch. Do not create or switch to feature branches. Commit completed work to `main`, but **always ask before pushing anything**. Each push to `origin/main` needs its own yes.
 
 ## Project status
 

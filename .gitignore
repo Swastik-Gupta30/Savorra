@@ -1,18 +1,21 @@
-@"
+# Secrets
 .env
 .env.*
 !.env.example
 
+# Node
 node_modules/
 dist/
 build/
-.next/
-.venv/
-venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.coverage
+*.tsbuildinfo
+*.log
+
+# Test and eval output
+coverage/
+reports/
+playwright-report/
+test-results/
+
+# OS
 .DS_Store
 Thumbs.db
-"@ | Out-File -Encoding utf8 .gitignore
