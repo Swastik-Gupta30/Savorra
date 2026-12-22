@@ -12,6 +12,7 @@
   "dependencies": {
     "@twiggy/db": "workspace:*",
     "@twiggy/domain": "workspace:*",
-    "@twiggy/schemas": "workspace:*"
+    "@twiggy/schemas": "workspace:*",
+    "drizzle-orm": "catalog:"
   }
 }

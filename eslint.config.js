@@ -10,7 +10,7 @@ const allowedImports = {
   'packages/domain': [],
   'packages/schemas': ['domain'],
   'packages/db': ['domain'],
-  'packages/core': ['domain', 'db', 'schemas'],
+  'packages/core': ['domain', 'domain/lexicon', 'db', 'schemas'],
   'packages/agent': ['schemas', 'domain/lexicon'],
   'packages/evals': ['agent', 'schemas', 'domain'],
   'apps/server': ['domain', 'db', 'schemas', 'core', 'agent'],
@@ -39,7 +39,7 @@ function importRules(name, allowed, extraPatterns = []) {
 }
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/coverage/**', 'data/**'] },
+  { ignores: ['**/dist/**', '**/coverage/**', '.vercel/**', 'data/**'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -59,6 +59,11 @@ export default tseslint.config(
   ...Object.entries(allowedImports).map(([dir, allowed]) => ({
     files: [`${dir}/**/*.{ts,tsx}`],
     rules: importRules(dir, allowed),
+  })),
+  // Tests may also create databases of their own.
+  ...['packages/core', 'apps/server'].map((dir) => ({
+    files: [`${dir}/test/**/*.ts`],
+    rules: importRules(dir, [...allowedImports[dir], 'db/testing']),
   })),
   {
     files: ['packages/domain/src/**/*.ts'],
