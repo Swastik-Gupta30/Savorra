@@ -17,6 +17,7 @@
     "@twiggy/domain": "workspace:*",
     "@twiggy/schemas": "workspace:*",
     "@vercel/functions": "4.0.5",
+    "ai": "7.1.16",
     "express": "5.3.0",
     "zod": "catalog:"
   },
