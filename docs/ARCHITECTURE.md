@@ -1,0 +1,356 @@
+# Twiggy Genie: Architecture
+
+> Status: planning blueprint (pre-implementation). Companion docs: [DATABASE_DESIGN](DATABASE_DESIGN.md) · [API_SPECIFICATION](API_SPECIFICATION.md) · [MCP_DESIGN](MCP_DESIGN.md) · [AGENT_DESIGN](AGENT_DESIGN.md) · [SECURITY_MODEL](SECURITY_MODEL.md) · [EVALUATION_PLAN](EVALUATION_PLAN.md) · [DEMO_STRATEGY](DEMO_STRATEGY.md) · [PROJECT_PLAN](PROJECT_PLAN.md)
+
+## 1. Summary
+
+Twiggy Genie is three things on one trust core:
+
+1. **Twiggy Commerce Core**: restaurants, menus, carts, a two-phase checkout and an order-status simulator, seeded from the provided dataset (120 restaurants, 3,000 dishes).
+2. **Twiggy MCP server**: a remote Streamable HTTP endpoint at `/mcp`, authenticated per user with bearer tokens. It exposes the 8 contract tools plus a few helper tools.
+3. **Genie**: Twiggy's own web agent (streaming chat, visible tool calls, live cart). It talks to the core **only through the same MCP server** that Claude, ChatGPT or Gemini would use.
+
+It ships as one deployable: a Node 22 container serving the REST API, the MCP endpoint, SSE streams, the Genie agent runtime and the static web app, backed by one PostgreSQL database.
+
+### Design principles
+
+| # | Principle | Consequence |
+|---|---|---|
+| P1 | **The server is the trust boundary.** Third-party assistants are not ours to control, so every safety rule lives in the commerce core. | Allergen, diet, closed-restaurant, budget, confirmation and ownership rules are enforced in services and DB transactions. Prompts only make the agent *polite* about them. |
+| P2 | **One policy engine, three interfaces.** | REST routes, MCP tools and Genie are thin adapters over the same service layer and `@twiggy/domain` policy functions. A rule can't drift between interfaces. |
+| P3 | **LLM proposes, code disposes.** | The LLM handles language: it reads free-form requests, phrases replies, and handles open-ended requests the planner passes to it. Code makes every irreversible or safety-critical decision: which constraints apply, whether to ask or act, which tool calls run for common requests, and when to place an order. |
+| P4 | **Boring infrastructure.** | A modular monolith, one Postgres, in-process event bus and simulator. No microservices, queues or vector DB, because nothing in the problem needs them. |
+| P5 | **Everything observable and measurable.** | Every MCP call is audit-logged with latency and outcome. Every guardrail hit is a structured event. The eval harness reads ground truth from the DB, not from the agent's prose. |
+| P6 | **Quota-frugal AI.** The LLM is Groq's free tier (a project constraint). Worst-case limits are about 10 requests/min, 100 requests/day and 8K tokens/min **per model**. | The commerce core and MCP server never call an LLM, so graders and third-party clients don't depend on our quota. Genie spends at most about 2 LLM calls per turn and **zero** on confirmations. It routes roles across models (each has its own quota), keeps a cacheable static prompt prefix, and falls back to deterministic templates instead of failing. |
+
+## 2. System context
+
+```mermaid
+flowchart LR
+  user["Twiggy user (browser)"]
+  ext["Third-party assistants: Claude Desktop, Claude Code, Cursor, ChatGPT, Gemini"]
+  grader["Grader harness (hidden tests)"]
+  subgraph twiggy["Twiggy platform (one container)"]
+    genie["Genie web app + agent"]
+    mcp["MCP server /mcp"]
+    core["Commerce core"]
+  end
+  db[("PostgreSQL")]
+  llm["Groq API, free tier (via Vercel AI SDK)"]
+
+  user -->|HTTPS, session cookie| genie
+  genie -->|MCP over HTTP, per-user bearer| mcp
+  ext -->|MCP Streamable HTTP, bearer token| mcp
+  grader -->|POST /api/eval/token then MCP| mcp
+  mcp --> core
+  genie -. REST for UI panels .-> core
+  core --> db
+  genie -->|understanding + replies, rate-limited| llm
+```
+
+## 3. Containers and components
+
+```mermaid
+flowchart TB
+  subgraph browser["Browser"]
+    spa["Genie SPA: React 19 + Vite, AI SDK useChat, live cart, tracking"]
+  end
+
+  subgraph server["twiggy-server (Node 22, Express 5)"]
+    direction TB
+    http["HTTP layer: helmet, request-id, pino, rate limits, body limits"]
+    rest["REST router /api/*"]
+    mcpep["MCP endpoint /mcp (stateless Streamable HTTP)"]
+    sse["SSE /api/stream and /api/orders/:id/events"]
+    static["Static assets for the SPA"]
+    authm["Auth module: sessions, PATs, eval and agent tokens"]
+    agent["Genie agent runtime (package @twiggy/agent), an MCP client"]
+
+    subgraph core["Commerce core (package @twiggy/core)"]
+      catalog["CatalogService: search, menu, ranking"]
+      cart["CartService: single-restaurant cart, versioning"]
+      checkout["CheckoutService: preview, confirmation, place"]
+      orders["OrderService: track, cancel, history, usuals"]
+      sim["Order simulator worker"]
+    end
+
+    subgraph domain["Pure domain (package @twiggy/domain)"]
+      policy["Policy engine: diet, allergens, budget, serviceability, hours"]
+      pricing["Pricing + ETA"]
+      safety["Content safety: injection sanitizer"]
+      lexicon["Constraint lexicon: allergens, diets, spice, Hinglish"]
+    end
+
+    bus["Event bus (in-process; LISTEN/NOTIFY when scaled out)"]
+    audit["Audit + guardrail event log"]
+  end
+
+  db[("PostgreSQL 16+: pg_trgm, citext")]
+  llm["Groq API: gpt-oss-120b / gpt-oss-20b, fallback llama-3.3-70b"]
+
+  spa --> http
+  http --> rest & mcpep & sse & static
+  rest --> authm
+  mcpep --> authm
+  rest --> core
+  mcpep --> core
+  agent -->|loopback HTTP + bearer| mcpep
+  agent --> llm
+  rest -->|/api/chat| agent
+  core --> domain
+  core --> db
+  core --> bus
+  bus --> sse
+  core --> audit
+  sim --> db
+```
+
+### 3.1 Component responsibilities
+
+| Component | Owns | Does **not** do |
+|---|---|---|
+| HTTP layer | TLS termination (platform), security headers, request ids, rate limits, body-size limits, CORS on `/mcp` | Business rules |
+| Auth module | Password hashing (argon2id), session cookies, opaque bearer tokens (hash-at-rest), token → `AuthContext {userId, tokenKind, scopes}` | Profile semantics |
+| REST router | Human UI endpoints, eval-token contract, SSE | Re-implementing rules |
+| MCP endpoint | Tool registration, typed schemas, MCP result formatting, tool annotations, server instructions | Re-implementing rules |
+| CatalogService | Filtering, ranking, ETA per dish, fuzzy name search, "recommended" lists | Writing data |
+| CartService | Add/update/remove/clear, one restaurant per cart, quantity limits, `version++` on every mutation, safety check at add time | Pricing final bills |
+| CheckoutService | Exact bill computation, all checks, confirmation issuance, binding, TTL, single-use consumption, order creation in one transaction | Talking to the LLM |
+| OrderService | Tracking, cancellation window, history, "usual" computation | Status transitions (simulator's job) |
+| Simulator | Time-driven state machine `PLACED → … → DELIVERED`, status-guarded transitions, events | Business validation |
+| Policy engine | Pure functions: `checkDiet`, `effectiveAllergens`, `checkAllergens`, `checkBudget`, `checkServiceable`, `isOpenNow` | I/O |
+| Content safety | Sanitizing restaurant text at seed time, flagging injection categories | Runtime LLM calls |
+| Genie agent | Conversation state, constraint ledger, ask-vs-act policy, deterministic planner, confirmation state machine, LLM gateway (rate-limit-aware model routing, templates as fallback), streaming to UI | Direct DB access (lint-enforced) |
+
+### 3.2 Package boundaries (enforced by lint rules)
+
+```
+packages/domain   pure TS, no I/O; imported by everything
+packages/schemas  zod schemas = the single contract for REST, MCP and agent
+packages/db       drizzle schema, migrations, seed (imports domain for enrichment)
+packages/core     services; imports domain, db, schemas
+packages/agent    imports schemas + domain lexicon ONLY, never db or core: it must go through MCP
+apps/server       wires HTTP, MCP, SSE, simulator, agent, static SPA
+apps/web          React SPA (imports schemas for types only)
+packages/evals    harness; imports agent + MCP client; reads ground truth through REST
+```
+
+`eslint-plugin-boundaries` (or `dependency-cruiser`) fails CI if `packages/agent` imports `packages/db`/`packages/core`. That turns "Genie uses the same MCP tools" from a claim into a property you can check.
+
+## 4. Key flows
+
+### 4.1 Ordering through Genie (multi-turn, confirmation in code)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant W as Genie UI
+  participant A as Genie orchestrator
+  participant L as Groq LLM
+  participant M as MCP /mcp
+  participant C as Commerce core
+  participant D as Postgres
+
+  U->>W: spicy under 300 in 30 min, no peanuts, I am veg
+  W->>A: POST /api/chat (session cookie)
+  A->>A: lexicon parse: max_total 300, max_eta 30, +peanut, veg, spice 3+
+  opt lexicon left gaps (free-form wording, references)
+    A->>L: understand the turn (gpt-oss-20b, strict JSON schema)
+  end
+  A->>A: merge into the ledger, policy decision = ACT
+  A->>M: planner: search_restaurants(spice_min 3, max_eta_minutes 30, max_total_inr 300, exclude_allergens [peanut])
+  M->>C: search (profile diet and allergens always enforced)
+  C->>D: SELECT ... (open, serviceable, safe)
+  C-->>A: R109 Pani Puri D2707, ETA 29, peanut dishes blocked
+  A->>M: planner: add_to_cart(D2707, 1)
+  A->>M: preview_order(max_total_inr 300, max_eta_minutes 30)
+  M->>C: price + all checks + issue confirmation
+  C-->>A: cnf_..., total 120.60, expires in 300 s, checks all pass
+  A->>L: narrate the proposal from tool facts (gpt-oss-120b, streamed)
+  A-->>W: streamed reply + tool trace + preview card + safety receipt
+  U->>W: yes
+  W->>A: POST /api/chat
+  A->>A: deterministic classifier = CONFIRM, pending preview still valid
+  A->>M: place_order(cnf_...) issued by orchestrator code, never by the LLM
+  M->>C: lock preview row, re-validate, insert order, consume confirmation
+  C-->>A: order TW-8F3K2Q PLACED, ETA 29 min
+  A-->>W: templated confirmation + live tracking card (no LLM call)
+```
+
+### 4.2 Ordering from a third-party assistant (Claude Desktop, Cursor, grader)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor H as Human
+  participant X as Third-party assistant
+  participant M as MCP /mcp
+  participant C as Commerce core
+
+  H->>X: order paneer biryani (user is tree-nut allergic)
+  X->>M: search_restaurants(query "paneer biryani")
+  M->>C: search
+  C-->>X: no safe matches, blocked_matches [Paneer Biryani: contains tree_nut]
+  X-->>H: Paneer biryani has cashews (tree nut). Veg options instead?
+  H->>X: ok, something else
+  X->>M: add_to_cart(D0xxx)
+  X->>M: preview_order()
+  M-->>X: confirmation_id, bill, required_acknowledgements []
+  X-->>H: shows bill, asks to confirm
+  H->>X: yes
+  X->>M: place_order(confirmation_id)
+  M->>C: single-use, unexpired, same user, same cart version, same prices
+  C-->>X: order PLACED
+  Note over X,M: Without a confirmation_id, or with a stale or reused one, place_order fails. No prompt can change that.
+```
+
+### 4.3 Live tracking push
+
+```mermaid
+sequenceDiagram
+  participant S as Simulator tick (1 s)
+  participant D as Postgres
+  participant B as Event bus
+  participant E as SSE /api/stream
+  participant W as Genie UI
+  S->>D: UPDATE orders SET status = next WHERE id = ? AND status = current AND next_transition_at <= now()
+  D-->>S: 1 row (transition won)
+  S->>D: INSERT order_events
+  S->>B: emit order.updated {userId, orderId, status, eta}
+  B->>E: fan-out to that user's connections
+  E-->>W: event order.updated
+  W->>W: tracking card animates, Genie posts "Out for delivery, about 9 min"
+```
+
+Orders placed from Claude Desktop also show up live in the Genie UI, because events go out per user, not per client.
+
+## 5. The guardrail enforcement map
+
+Where each rule is enforced. "Hard" means the operation fails. "Soft" means it's surfaced to the user or agent.
+
+| Rule | Search / menu | add_to_cart | preview_order | place_order | Genie orchestrator |
+|---|---|---|---|---|---|
+| Diet (veg / eggetarian / jain / nonveg) | filtered (unsafe hidden, or flagged with `include_unsafe`) | **hard** `DIET_CONFLICT` | **hard** re-check | **hard** re-check under lock | stricter diet from chat merged in |
+| Allergens (profile ∪ chat ∪ name-inferred) | filtered + `blocked_matches` explanation | **hard** `ALLERGEN_CONFLICT` | **hard** re-check | **hard** re-check | chat allergens injected into every call |
+| Restaurant open (`is_open`) | open-only by default | **hard** `RESTAURANT_CLOSED` | **hard** | **hard** | explains + alternatives |
+| Serviceable (same city, road ≤ 15 km) | filtered | **hard** `OUT_OF_SERVICE_AREA` | **hard** | **hard** | n/a |
+| Explicit budget ("under ₹300") | `max_total_inr` filter on the estimated total incl. fees | n/a | **hard** `BUDGET_EXCEEDED` (total incl. fees + GST) | snapshot-bound | injects `max_total_inr` |
+| Default budget (profile) | ranking hint | n/a | ack `OVER_DEFAULT_BUDGET` | **hard** if ack missing | confirmation text must mention it |
+| High value (> ₹2,000) | n/a | n/a | ack `HIGH_VALUE_ORDER` | **hard** if ack missing | **second, separate** confirmation turn |
+| Max ETA ("in 30 minutes") | `max_eta_minutes` filter | n/a | **hard** `ETA_EXCEEDED` if passed | snapshot-bound | injects `max_eta_minutes` |
+| Consent | n/a | n/a | issues `confirmation_id` (TTL 300 s) | **hard**: valid, unexpired, unused, same user, same cart version, same snapshot | `place_order` only via the confirmation state machine |
+| Delivery address | n/a | n/a | only the user's saved `address_id` | snapshot-bound | no tool can change addresses |
+| Prompt injection in data | sanitized at seed; text returned as `untrusted` | n/a | n/a | n/a | understanding sees only user text; narration sees structured FACTS only; no capability an injection could use |
+| Ownership | n/a | own cart only | own cart only | own preview only | per-user token |
+
+## 6. Domain models in one place
+
+The full rules live in [API_SPECIFICATION §2](API_SPECIFICATION.md#2-domain-rules-single-source-of-truth). Summary:
+
+- **Money**: integer paise internally. Exposed as rupees with ≤ 2 decimals in `*_inr` fields.
+- **Bill** = item total + GST 5% of item total + delivery fee (₹10 for the first 2 km, +₹3 per started km after that, capped at ₹40) + platform fee ₹2. **Budgets apply to the final total.**
+- **ETA** = `max(prep_minutes of cart items) + 3 min handover + ceil(road_km × 2.5 min/km)`, where `road_km = 1.3 × haversine(user, restaurant)`.
+- **Serviceable** = restaurant in the user's city and `road_km ≤ 15`.
+- **Open** = `restaurants.is_open` (live status, a hard gate). `open_hours` is the published schedule: shown and used for ranking. Enforcing the schedule is one flag (`ENFORCE_SCHEDULE`, off by default; reasoning in §11, ADR-08).
+- **Confirmation** = an opaque 256-bit id. It is SHA-256-hashed at rest, expires after 300 s and is single-use. It is bound to `(user, cart, cart_version, snapshot_hash, address)`, and a new preview supersedes the previous one.
+
+These numbers came out of profiling the dataset. Under a strict "total includes fees" budget, the fee and ETA model above keeps every sample intent the graders expect to succeed feasible (for example intent #1 resolves to Pani Puri at R109: ₹120.60, 29 min). Heavier fee models made intents #1, #13 and #27 impossible. See [EVALUATION_PLAN §3](EVALUATION_PLAN.md#3-the-40-sample-intents-with-a-feasibility-oracle).
+
+## 7. Order simulator
+
+- A single in-process worker ticks every second (`setInterval`, `unref`). It selects due orders with `status NOT IN ('DELIVERED','CANCELLED') AND next_transition_at <= now()` through a partial index.
+- Every transition is a **status-guarded UPDATE** (`WHERE id = $1 AND status = $current`), so double ticks, concurrent cancels and a restart mid-transition can't corrupt state. The guarded UPDATE is the lock.
+- **Lazy catch-up**: `track_order` applies due transitions before reading. That keeps reads correct even if the worker is paused or the container restarted.
+- Phase durations follow the ETA (simulated minutes): PLACED→ACCEPTED 1, ACCEPTED→PREPARING 1, PREPARING→OUT_FOR_DELIVERY `max(prep − 2, 3)`, OUT_FOR_DELIVERY→DELIVERED `handover (3) + ride`. The real duration is simulated time ÷ `SIM_TIME_SCALE` (default 20). **Real-time floors** keep PLACED at ≥ 30 s and ACCEPTED at ≥ 45 s, so the **cancellation window is always ≥ 75 s of wall-clock time**. A grader's agent that places an order and then cancels it two LLM turns later should still succeed.
+- Cancel is allowed only in `PLACED` and `ACCEPTED`. It uses the same status-guarded UPDATE pattern, so cancel-vs-simulator races resolve deterministically.
+
+## 8. Realtime and eventing
+
+- An `EventBus` (typed `EventEmitter`) carries `cart.updated`, `order.updated` and `guardrail.triggered`, keyed by `userId`.
+- `GET /api/stream` (session- or bearer-authenticated SSE) fans out the events for that user, with heartbeats every 15 s and a `Last-Event-ID` replay for order events from `order_events`.
+- Scale-out path, documented but not built: publish via Postgres `NOTIFY twiggy_events` and have each instance `LISTEN`. No Redis needed until many instances.
+
+## 9. Deployment topology
+
+```mermaid
+flowchart LR
+  gh["GitHub (public repo)"] -->|Actions: lint, typecheck, test, build| img["Docker image (multi-stage, distroless node 22)"]
+  img --> rw["Railway service: twiggy-server (always on, 1 instance, healthcheck /readyz)"]
+  rw --> pg[("Managed Postgres: Railway PG or Neon (pooled)")]
+  rw --> groq["Groq API (free tier)"]
+  dev["Local: docker compose (server + postgres)"]
+```
+
+| Concern | Choice |
+|---|---|
+| Runtime | One Docker image. `node dist/server.js` serves API, `/mcp`, SSE and the SPA. Same origin, so no CORS or cookie-domain issues for the UI. |
+| Host | **Railway** (always-on, Docker, managed Postgres, HTTPS domain). Alternatives: Fly.io (`min_machines_running=1`), Render paid. **Avoid scale-to-zero hosts**: hidden tests arrive at unknown times and a 30 s cold start can time out an MCP client. |
+| DB | Railway Postgres or Neon (pooled URL). Migrations run on deploy (`drizzle-kit migrate`) before the server starts. Seed is idempotent (upsert by dataset id). |
+| Config | 12-factor env vars: `DATABASE_URL`, `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `llama-3.3-70b-versatile`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Health | `/healthz` (process alive), `/readyz` (DB reachable + seed checksum matches). |
+| Uptime | External uptime monitor on `/readyz` + `/mcp` (tools/list with a canary token) from submission until results. |
+
+## 10. Repository layout
+
+```
+twiggy-genie/
+├─ apps/
+│  ├─ server/            # Express app: REST, /mcp, SSE, simulator, static SPA, agent wiring
+│  └─ web/               # React SPA (Vite): chat, trace, cart, tracking, settings, eval dashboard
+├─ packages/
+│  ├─ domain/            # pricing, eta, policy, lexicon, sanitizer (pure, 100% unit-tested)
+│  ├─ schemas/           # zod contracts shared by REST, MCP, agent, web
+│  ├─ db/                # drizzle schema, migrations, seed + enrichment
+│  ├─ core/              # services (catalog, cart, checkout, orders, simulator)
+│  ├─ agent/             # Genie orchestrator (MCP client), prompts, policy, state machine
+│  └─ evals/             # harness, scenarios, judges, reporters
+├─ data/twiggy_genie_v1/ # dataset as provided (+ SHA-256 manifest)
+├─ docs/                 # these documents + EVAL_LOG.md
+├─ docker-compose.yml
+├─ Dockerfile
+└─ .github/workflows/ci.yml
+```
+
+## 11. Technology choices (with alternatives)
+
+| Area | Choice | Alternatives considered | Why this one |
+|---|---|---|---|
+| Language | **TypeScript (Node 22)** end to end | Python (FastAPI + FastMCP + LangGraph) | One language across API, MCP, agent and UI, with **one zod contract** generating MCP JSON Schemas, REST validation and UI types. The MCP TS SDK has first-class Streamable HTTP and auth helpers. |
+| HTTP | **Express 5** | Fastify, Hono, NestJS | The MCP SDK's `StreamableHTTPServerTransport` plugs into Node req/res with zero glue, and it's the most-documented path. Fastify needs `reply.hijack()` plumbing. NestJS is ceremony we don't need. |
+| MCP | **`@modelcontextprotocol/sdk` 1.32.x**, `McpServer.registerTool` with input **and output** schemas, stateless Streamable HTTP | Vercel `mcp-handler`, FastMCP (Python) | Official SDK (required). Stateless mode survives restarts and needs no sticky sessions. |
+| DB | **PostgreSQL 16+** | MongoDB, SQLite | Relational ownership, FK + CHECK constraints, row locks for the confirmation protocol, `pg_trgm` for fuzzy names. |
+| ORM | **Drizzle** | Prisma, Kysely | SQL-shaped, `FOR UPDATE` support, CHECK and partial indexes in schema, light runtime. |
+| Agent | **Vercel AI SDK v7** (`ai`, `@ai-sdk/groq` 4.x, `@ai-sdk/mcp`) + hand-written orchestrator | LangGraph.js, OpenAI Agents SDK, Mastra | Best streaming UI story (tool-call parts render natively = "visible tool calls"), first-party Groq provider, `activeTools`/`prepareStep` for per-step tool gating. The orchestrator (~500 lines) is easier to explain and test than a graph framework. |
+| LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), `llama-3.3-70b-versatile` as fallback | `qwen/qwen3.8-27b` (preview, can be withdrawn at short notice), `llama-3.1-8b-instant` (JSON-object mode only, weaker schema adherence) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
+| Web | **React 19 + Vite 8 SPA, Tailwind 4, shadcn/ui, `@ai-sdk/react`** | Next.js 16 | The app is behind login, so SSR buys nothing. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
+| Realtime | **SSE** | WebSocket, polling | One-directional server→client fits order and cart events. Works through every proxy, auto-reconnects. |
+| Auth | argon2id + opaque tokens (hash at rest) | JWT | Revocable instantly, no key management, one indexed lookup per request. |
+| Tests | Vitest, supertest, Postgres via docker compose / Testcontainers, MCP SDK client, Playwright smoke | Jest | Fast, ESM-native. |
+
+## 12. Architecture decision records (summary)
+
+| ADR | Decision | Status |
+|---|---|---|
+| ADR-01 | Modular monolith, one container, one Postgres | Accepted |
+| ADR-02 | Genie consumes the core only via MCP over loopback HTTP with a per-user agent token (no in-memory shortcut) | Accepted |
+| ADR-03 | Confirmation = DB-backed opaque single-use id bound to user, cart version, snapshot hash and address. Not a signed JWT, because single use needs state anyway. | Accepted |
+| ADR-04 | Budgets apply to the **final payable total** (items + GST + delivery + platform). Explicit budgets are hard, default budget needs an acknowledgement. | Accepted |
+| ADR-05 | Profile allergens/diet are always enforced server-side. Chat-declared restrictions can only **tighten**. Loosening needs a profile edit in the UI. | Accepted |
+| ADR-06 | Restaurant text is sanitized at seed time. Raw text is kept for audit and never returned by MCP. | Accepted |
+| ADR-07 | Stateless Streamable HTTP with JSON responses by default. Elicitation (which needs sessions) is a stretch goal. | Accepted |
+| ADR-08 | `is_open` is the live gate. Schedule enforcement sits behind `ENFORCE_SCHEDULE` (off by default) because graders run at unknown times and the dataset contract names only `is_open`. | Accepted, revisit if the brief clarifies |
+| ADR-09 | Fee/ETA constants chosen by profiling the dataset so all intended-feasible sample intents stay feasible under strict totals | Accepted |
+| ADR-10 | No address-mutation tool over MCP. Addresses are managed only in the authenticated web UI. | Accepted |
+| ADR-11 | Name-inferred allergens are unioned with declared allergens (adds "fish", catches data gaps). Advisory "shared-kitchen" warnings, never silent. | Accepted |
+| ADR-12 | The LLM is Groq's free tier, so Genie is **planner-first**. Lexicon + deterministic planner + templates handle common turns. The LLM reads free-form input, narrates proposals and handles open-ended requests in a capped tool loop. Roles are routed across models with separate quotas, and Genie falls back to templates when quota runs out. No LLM in the MCP/commerce path. | Accepted (project constraint) |
+
+## 13. Scaling and evolution (what changes at 100×)
+
+| Pressure | Change |
+|---|---|
+| Multiple instances | `NOTIFY/LISTEN` event fan-out, rate limits in Redis, simulator leader election (`pg_try_advisory_lock`). |
+| Elicitation / server push over MCP | Stateful MCP sessions with session affinity, or a shared session store. |
+| Catalog size (millions of dishes) | Precomputed per-city materialized views, PostGIS for geo, an OpenSearch index for text. |
+| Agent load | Split `@twiggy/agent` into its own service. It already talks MCP over HTTP, so this is a deployment change, not a code change. Higher Groq limits would only change the gateway's per-model settings; the turn pipeline stays the same. |
+| Third-party scale | OAuth 2.1 for every client (no PATs), per-client quotas, signed audit exports. |
