@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Days 0 to 2 done** (scaffold, rules, database, oracle, commerce core and REST API, Vercel build), Day 3 next. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 to 3 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment), Day 4 next. Still to try by hand: the Claude Desktop app. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -58,7 +58,7 @@
 | **D0** (½ day) | Scaffold | Public GitHub repo created; pnpm workspace; TS, ESLint (boundaries), Vitest; docker compose Postgres; CI skeleton; dataset vendored with a SHA-256 manifest; version spikes for MCP SDK, AI SDK and `@ai-sdk/groq` |
 | **D1** | Domain + data | `@twiggy/domain` (bill, ETA, diet, allergens, synonyms, sanitizer, lexicon v1) at 100% unit coverage; DDL + migrations; seed with enrichment and **assertions** (120/3,000/9 closed/12 overnight/8 flagged); oracle ported; differential test green |
 | **D2** | Commerce core + REST | Auth (signup/login/sessions/PATs/eval tokens), search (filters, ranking, name rule, `max_total_inr`), cart, checkout with the confirmation protocol, orders + simulator; integration suites for confirmation attacks and isolation green |
-| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an uptime monitor (the setup files are ready since D2; the first import proves them); verified in Inspector, Claude Code and Claude Desktop |
+| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an hourly uptime check; verified in Inspector, Claude Code and Claude Desktop |
 | **D4** | Genie core | Groq gateway (limiter, header tracking, fallbacks, templates), lexicon v2 + coverage, understanding call, ledger, policy engine, planner, confirmation state machine, narration with post-checks; `/api/chat` streaming |
 | **D5** | Web app | Chat with the visible trace (G1), live cart panel, preview card with the safety receipt, SSE tracking (G3), usuals (G2), settings (profile, addresses, PATs + snippets); Playwright smoke |
 | **D6** | Evals + fix loop | Harness, judges, cassettes, reports; first live run; fixes recorded in `EVAL_LOG.md`; README eval block; model comparison started |

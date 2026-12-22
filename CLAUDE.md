@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), the REST API in `apps/server`, and the oracle in `packages/evals`. There is no `/mcp` yet, the web page is a placeholder, and `agent` is empty. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), the REST API and MCP server in `apps/server`, and the oracle and 15 MCP ordering tasks in `packages/evals`. The web page is a placeholder and `agent` is empty. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -34,6 +34,7 @@ This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food o
 | `pnpm format` / `pnpm format:check` | Prettier (skips `docs/`, `data/` and this file) |
 | `pnpm db:seed` | Migrate, then load the dataset (safe to repeat) |
 | `pnpm build:vercel` | What Vercel runs: writes `.vercel/output` (and, in production only, migrates and seeds) |
+| `pnpm eval:mcp <url>` | The 15 grader-style ordering tasks against a running server, by default the local one |
 | `pnpm db:generate --name <change>` | Create a migration after editing `packages/db/src/schema.ts` |
 | `pnpm test` | All tests, once. Needs Postgres running |
 | `pnpm test:unit` | Only the tests that don't need Postgres |
@@ -63,8 +64,9 @@ Decisions that span packages:
 - **Genie reaches the core only through `/mcp`** over HTTP to its own configured URL, never one taken from the `Host` header. `packages/agent` may import `schemas` and the domain lexicon, never `db` or `core`; a lint rule enforces this.
 - **No LLM calls in the commerce or MCP path.** Genie is planner-first to fit Groq's free-tier quota: code parses, decides whether to ask or act, and plans tool calls. The LLM only interprets free-form text, phrases replies and runs a capped tool loop for open-ended requests. Templates take over when quota runs out.
 - **Serverless: no state in memory and no background timers.** The order simulator is applied when an order is read or cancelled, SSE polls Postgres, and rate limits and the Groq budget are database rows. Requests end within 300 s.
-- **Once Vercel is connected to GitHub, a push to `main` deploys to production.** Say so when asking to push.
+- **A push to `main` deploys to production.** Say so when asking to push.
 - **Two-phase checkout.** `preview_order` issues a single-use confirmation id bound to the user, cart version, snapshot hash, address and profile. `place_order` re-validates all of it in one transaction. In Genie, only the confirmation state machine calls `place_order`, never the LLM.
+- **MCP tools are defined once**, in `packages/schemas/src/tools.ts`; `apps/server/src/mcp.ts` maps them to services. Unknown fields are refused, never ignored, because a dropped field could be an allergy.
 - **Core services take `ctx: AuthContext` first** and filter every query on `ctx.userId`. Refusals are `TwiggyError` with a code from `packages/schemas/src/errors.ts`; wrap safety-relevant actions in `guarded()` so refusals reach the safety log. Use `deps.now()`, never `new Date()`.
 - **Lock order is `carts` → `order_previews` → `orders`** in every transaction. Every cart mutation bumps `version` and invalidates the active preview.
 - **The eval oracle must not import production code**, so a pricing bug can't grade itself.

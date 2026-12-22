@@ -249,7 +249,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 ## 8. Operational security
 
 - **Deploys**: Vercel builds every push to `main`, so a push is a release. Secrets live in Vercel's environment settings. Migrations run in the production build. Rollback = promote the previous deployment (migrations are additive).
-- **Monitoring**: guardrail events per hour, 4xx/5xx rates, `/mcp` latency, Groq 429 rate and remaining daily requests per model, eval-token mint rate. An uptime monitor on `/healthz`, with `/readyz` and an MCP `tools/list` canary hourly.
+- **Monitoring**: guardrail events per hour, 4xx/5xx rates, `/mcp` latency, Groq 429 rate and remaining daily requests per model, eval-token mint rate. `.github/workflows/uptime.yml` checks `/healthz`, `/readyz` and `/mcp` on the live site every hour, and GitHub emails the owner when it fails.
 - **Incident runbook**:
   1. Token leak: bulk-revoke by kind in `auth_tokens` (sessions are rows too).
   2. `GROQ_API_KEY` leak: rotate it in the Groq console, update the env var, redeploy. Genie runs in template mode meanwhile.

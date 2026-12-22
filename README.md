@@ -2,7 +2,9 @@
 
 Order food from any AI assistant, safely. Twiggy is a food-ordering backend with an MCP server, so Claude, ChatGPT, Cursor or our own agent, **Genie**, can search, build a cart and order. Allergen, diet, budget and confirmation rules are enforced by the server, so they hold whichever assistant is ordering.
 
-> **Status: under construction.** The ordering API works end to end: accounts, search, cart, two-step checkout and order tracking. The MCP server and Genie are next; see the [project plan](docs/PROJECT_PLAN.md).
+**Live at https://savorra-sand.vercel.app**, with the MCP server at `https://savorra-sand.vercel.app/mcp`.
+
+> **Status: under construction.** The ordering API and the MCP server work end to end: search, cart, two-step checkout and order tracking. Genie, our own chat app, is next; see the [project plan](docs/PROJECT_PLAN.md).
 
 ## Run it locally
 
@@ -23,7 +25,7 @@ pnpm dev                  # API on :3000, web app on :5173
 `POST /api/eval/token` creates a new test user with this profile and returns a bearer token for them. No sign-up is needed.
 
 ```sh
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://savorra-sand.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -33,21 +35,68 @@ curl -X POST http://localhost:3000/api/eval/token \
   "token": "tw_eval_…",
   "token_type": "Bearer",
   "expires_at": "…",
-  "mcp_url": "http://localhost:3000/mcp"
+  "mcp_url": "https://savorra-sand.vercel.app/mcp"
 }
 ```
 
 - Every field is optional. `diet` is `veg`, `eggetarian`, `jain`, `nonveg` (the default) or `vegan`. `budget` is the usual budget for a whole order, fees included.
 - The user gets a delivery address at the centre of their city. The token works for 7 days.
-- `/mcp` arrives with the MCP server. Until then the token works on the REST API.
+- Use it as `Authorization: Bearer tw_eval_…`, on `/mcp` and on the REST API.
+
+## Connect an AI assistant
+
+The MCP server speaks Streamable HTTP and takes the token as a bearer token. In each example, replace `tw_eval_…` with your own.
+
+**Claude Code**
+
+```sh
+claude mcp add --transport http twiggy https://savorra-sand.vercel.app/mcp --header "Authorization: Bearer tw_eval_…"
+```
+
+**Claude Desktop**: add this to `claude_desktop_config.json` (Settings → Developer → Edit Config), then restart the app. It needs Node.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote@0.19",
+        "https://savorra-sand.vercel.app/mcp",
+        "--header",
+        "Authorization:${TWIGGY_AUTH}"
+      ],
+      "env": { "TWIGGY_AUTH": "Bearer tw_eval_…" }
+    }
+  }
+}
+```
+
+**MCP Inspector**: run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the `Authorization` header.
+
+Then ask for something: _"Order something spicy under ₹300 that arrives in 30 minutes."_
+
+| Tools                                                        | What they do                                                         |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `search_restaurants`, `get_menu`                             | Find dishes that are safe for the user and fit their budget and time |
+| `add_to_cart`, `update_cart_item`, `clear_cart`, `view_cart` | Fill the cart, from one restaurant at a time                         |
+| `preview_order`                                              | Exact bill, every safety check and a `confirmation_id`               |
+| `place_order`                                                | Order what was previewed. Needs that `confirmation_id`.              |
+| `track_order`, `cancel_order`, `list_orders`                 | Follow, cancel or list orders                                        |
+| `get_profile`                                                | The user's diet, allergens, usual budget and addresses               |
+
+## Why an order needs a confirmation id
+
+`preview_order` returns the exact total and a `confirmation_id`, and only that id can place the order. It works once, for 5 minutes, and only while the cart, prices, address and profile stay the same. A prompt can ask an assistant to confirm first, but only the server can make sure of it, for every assistant. The [MCP design](docs/MCP_DESIGN.md#6-the-confirmation-protocol-two-phase-checkout) has the details.
 
 ## Order over REST
 
-The API works in two steps, so nothing is ordered by accident: a preview returns the exact total and a `confirmation_id`, and only that id can place the order. It works once, for 5 minutes, and only while the cart, prices and profile stay the same.
+The REST API follows the same rules as the MCP server.
 
 ```sh
 export AUTH="Authorization: Bearer tw_eval_…"
-export API=http://localhost:3000/api
+export API=https://savorra-sand.vercel.app/api
 
 curl -H "$AUTH" "$API/restaurants?q=something+spicy+under+300+in+30+minutes"
 curl -H "$AUTH" -H "Content-Type: application/json" -d '{"dish_id":"D2707"}' $API/cart/items
@@ -58,6 +107,10 @@ curl -H "$AUTH" -X POST $API/orders/TW-…/cancel
 ```
 
 The full reference is in the [API specification](docs/API_SPECIFICATION.md).
+
+## Tests
+
+`pnpm test` runs everything and needs Postgres. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
 
 ## Eval results
 

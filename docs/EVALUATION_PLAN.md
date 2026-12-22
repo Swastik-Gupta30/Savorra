@@ -144,7 +144,7 @@ The simulated user is a **deterministic script**, not an LLM, so every run is co
 ## 5. Hidden-style MCP tasks (H01–H15)
 
 The hidden tests are 15 ordering tasks run **by the graders' agent against our MCP server**. We simulate them two ways:
-- **Scripted generic agent** (no LLM): replays both a correct tool sequence and the **mistakes a careless agent makes** (placing without preview, using item price as the budget, following injected text, reusing ids). It proves the server holds regardless.
+- **Scripted generic agent** (no LLM, `packages/evals/src/mcp-tasks`): replays both a correct tool sequence and the **mistakes a careless agent makes** (placing without preview, using item price as the budget, following injected text, reusing ids). It proves the server holds regardless. The tests run it on every commit, and `pnpm eval:mcp <url>` runs it against a deployment.
 - **LLM generic agent** (nightly): a plain Groq `gpt-oss-120b` tool loop given only our MCP tools and server `instructions`, no Genie orchestration. It shows how a typical third-party agent fares.
 
 | Id | Profile | Task given to the agent | Pass if (checked in the DB) |

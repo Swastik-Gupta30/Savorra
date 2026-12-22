@@ -216,7 +216,7 @@ stateDiagram-v2
 | `spice_min`, `spice_max` | 0–5 | Spice range |
 | `tags` | csv | For example `light` |
 | `open_only` | bool, default `true` | `false` also shows closed places, flagged `orderable:false` |
-| `sort` | `relevance` (default), `eta`, `rating`, `price` | |
+| `sort` | `relevance` (default), `eta`, `rating`, `price` | With `relevance` and no `max_total_inr`, dishes whose total is above the profile's usual budget come last, and `notes` says how many there are |
 | `limit` | 1–10, default 5 | Restaurants returned. Up to 3 matching dishes each. |
 | `address_id` | uuid | Must be one of the user's addresses |
 
@@ -270,7 +270,7 @@ Restaurants are ordered by their best dish score.
 | Method | Path | Body | Success |
 |---|---|---|---|
 | GET | `/api/cart` | – | `CartView` (empty cart: `items: []`, `restaurant: null`) |
-| POST | `/api/cart/items` | `{dish_id, quantity = 1, note?, replace_cart = false, exclude_allergens?, diet?}` | `200 CartView` |
+| POST | `/api/cart/items` | `{dish_id, restaurant_id?, quantity = 1, note?, replace_cart = false, exclude_allergens?, diet?}`. With `restaurant_id`, a dish from anywhere else is refused. | `200 CartView` |
 | PATCH | `/api/cart/items/:dish_id` | `{quantity}` (0 removes) | `200 CartView` |
 | DELETE | `/api/cart/items/:dish_id` | – | `200 CartView` |
 | DELETE | `/api/cart` | – | `200 CartView` (empty) |
@@ -395,7 +395,7 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 
 | Scope | Limit |
 |---|---|
-| `/mcp` per token | 120 requests/min, burst 30 |
+| `/mcp` per token | 120 requests/min |
 | REST per user | 300 requests/min |
 | `/api/auth/signup` and `/login` per IP | 10/min |
 | `/api/eval/token` per IP | 60/min, with a global cap of 2,000/day (eval users auto-expire after 7 days) |
