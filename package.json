@@ -24,6 +24,9 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@twiggy/core": "workspace:*",
+    "@twiggy/db": "workspace:*",
+    "@twiggy/schemas": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",

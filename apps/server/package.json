@@ -15,7 +15,9 @@
     "@twiggy/db": "workspace:*",
     "@twiggy/domain": "workspace:*",
     "@twiggy/schemas": "workspace:*",
-    "express": "5.3.0"
+    "@vercel/functions": "4.0.5",
+    "express": "5.3.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/express": "5.0.6",

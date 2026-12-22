@@ -16,7 +16,7 @@ export default defineConfig({
         // Needs Postgres: `docker compose up -d`.
         test: {
           name: 'integration',
-          include: [`{apps,packages}/*/${tests}.int.test.ts`],
+          include: ['tests/**/*.int.test.ts', `{apps,packages}/*/${tests}.int.test.ts`],
           testTimeout: 15_000,
           hookTimeout: 30_000,
         },
