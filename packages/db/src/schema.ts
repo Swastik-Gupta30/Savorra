@@ -441,15 +441,22 @@ export const orderEvents = pgTable(
 
 // ---------- Genie conversations ----------
 
-export const conversations = pgTable('conversations', {
-  id: id(),
-  userId: userId(),
-  title: text('title'),
-  state: jsonb('state').notNull().default({}),
-  stateVersion: integer('state_version').notNull().default(0),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: id(),
+    userId: userId(),
+    title: text('title'),
+    state: jsonb('state').notNull().default({}),
+    /** Goes up with every turn, so a turn that lost its claim can't overwrite a newer one. */
+    stateVersion: integer('state_version').notNull().default(0),
+    /** Set while a turn is running. It passes by itself if the server dies halfway. */
+    busyUntil: at('busy_until'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('conversations_by_user').on(t.userId, t.updatedAt.desc())],
+);
 
 export const messages = pgTable(
   'messages',
@@ -515,6 +522,15 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
+
+/** What Groq last said about each model's quota. Null means it hasn't said yet. */
+export const llmQuota = pgTable('llm_quota', {
+  model: text('model').primaryKey(),
+  requestsLeft: integer('requests_left'),
+  tokensLeft: integer('tokens_left'),
+  blockedUntil: at('blocked_until'),
+  updatedAt: updatedAt(),
+});
 
 export const datasetMeta = pgTable('dataset_meta', {
   dataset: text('dataset').primaryKey(),

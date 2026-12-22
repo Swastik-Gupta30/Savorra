@@ -12,7 +12,7 @@ import { z } from 'zod';
 // Inputs are forgiving, because AI assistants paraphrase: "nuts", "Bangalore" and "r109" all work.
 
 /** Free text a person typed: invisible characters removed, never blank. */
-const cleaned = (max: number) =>
+export const cleaned = (max: number) =>
   z
     .string()
     .max(max * 4)

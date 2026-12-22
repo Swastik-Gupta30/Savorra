@@ -52,6 +52,7 @@ export const ERRORS = {
   CONFIRMATION_USED: { status: 409, hint: 'The order in details.order_code was already placed.' },
   ORDER_NOT_CANCELLABLE: { status: 422 },
   RATE_LIMITED: { status: 429, hint: 'Wait details.retry_after_seconds, then retry.' },
+  CONVERSATION_BUSY: { status: 409, hint: 'Wait for the reply to your last message.' },
   INTERNAL: { status: 500 },
 } as const satisfies Record<string, ErrorInfo>;
 

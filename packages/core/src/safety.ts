@@ -66,7 +66,11 @@ export function findProblems(
     allergens,
     reasons: [
       ...allergens.map((a) => `contains ${readable(a)} (${source[a]})`),
-      ...(dietBroken ? [`not ${diet} (${source.diet})`] : []),
+      ...(dietBroken
+        ? [
+            `not ${diet}${dish.vegType === 'egg' ? ' because it contains egg' : ''} (${source.diet})`,
+          ]
+        : []),
     ],
   };
 }

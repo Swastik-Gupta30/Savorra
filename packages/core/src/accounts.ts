@@ -48,6 +48,7 @@ import { hashPassword, isToken, newToken, sha256, verifyPassword } from './secre
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 export const SESSION_DAYS = 7;
+const AGENT_TOKEN_MINUTES = 15;
 /** Fits the database column. Nobody's food budget is above ₹2 crore. */
 const MAX_BUDGET_PAISE = 2_000_000_000;
 
@@ -212,6 +213,16 @@ export function accountService(deps: Deps) {
       if (!user || !ok) throw new TwiggyError('UNAUTHENTICATED', 'Wrong email or password.');
       const { token } = await mint(db, user.id, 'session', SESSION_DAYS * DAY);
       return { token, account: await me({ userId: user.id }) };
+    },
+
+    /** Genie's key to /mcp for one turn. It can do what any assistant can, and no more. */
+    async createAgentToken(ctx: AuthContext): Promise<{ token: string; revoke(): Promise<void> }> {
+      requireSession(ctx);
+      const { token, row } = await mint(db, ctx.userId, 'agent', AGENT_TOKEN_MINUTES * MINUTE);
+      const revoke = async () => {
+        await db.update(authTokens).set({ revokedAt: now() }).where(eq(authTokens.id, row.id));
+      };
+      return { token, revoke };
     },
 
     /** Finds out who a token belongs to. Null if it is unknown, expired or revoked. */
