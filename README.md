@@ -4,7 +4,7 @@ Order food from any AI assistant, safely. Twiggy is a food-ordering backend with
 
 **Live at https://savorra-sand.vercel.app**, with the MCP server at `https://savorra-sand.vercel.app/mcp`.
 
-> **Status: under construction.** The ordering API, the MCP server and Genie's chat API work end to end: search, cart, two-step checkout and order tracking. The web app around Genie is next; see the [project plan](docs/PROJECT_PLAN.md).
+> **Status:** the ordering API, the MCP server and the Genie web app work end to end. Agent evals are next; see the [project plan](docs/PROJECT_PLAN.md).
 
 ## Run it locally
 
@@ -100,6 +100,15 @@ Genie orders through the same MCP server as every other assistant. Code decides 
 
 The [agent design](docs/AGENT_DESIGN.md) explains how it decides to ask or act.
 
+## The web app
+
+- **Chat and cart side by side**, or one tap apart on a phone. Every tool call appears as it runs, with what went in and what came back.
+- **The order card** shows the itemized bill, GST, fees and every safety check. A card can't be confirmed once the cart, the price or five minutes have moved on.
+- **Live updates** over server-sent events. If Claude changes the cart or is refused a dish, the open page shows it within seconds.
+- **Order tracking**, usual orders, earlier chats, and settings for diet, allergies, addresses, budget and the keys other assistants use.
+
+The food photos are from Wikimedia Commons, under free licences. Each photographer is credited on the site's `/photos` page.
+
 ## Order over REST
 
 The REST API follows the same rules as the MCP server.
@@ -120,7 +129,7 @@ The full reference is in the [API specification](docs/API_SPECIFICATION.md).
 
 ## Tests
 
-`pnpm test` runs everything and needs Postgres. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
+`pnpm test` runs everything and needs Postgres and Google Chrome. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
 
 ## Eval results
 

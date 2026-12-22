@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), `packages/agent` (Genie), the REST API, MCP server and `/api/chat` in `apps/server`, and the oracle and 15 MCP ordering tasks in `packages/evals`. The web page is still a placeholder. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), `packages/agent` (Genie), the REST API, MCP server, `/api/chat` and `/api/stream` in `apps/server`, the web app in `apps/web`, and the oracle and 15 MCP ordering tasks in `packages/evals`. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -69,6 +69,7 @@ Decisions that span packages:
 - **A push to `main` deploys to production.** Say so when asking to push.
 - **Two-phase checkout.** `preview_order` issues a single-use confirmation id bound to the user, cart version, snapshot hash, address and profile. `place_order` re-validates all of it in one transaction. In Genie, only the confirmation state machine calls `place_order`, never the LLM.
 - **MCP tools are defined once**, in `packages/schemas/src/tools.ts`; `apps/server/src/mcp.ts` maps them to services. Unknown fields are refused, never ignored, because a dropped field could be an allergy.
+- **Web app** (`apps/web`): plain CSS with the design tokens in `styles/base.css`, no component kit. `lib/turns.ts` turns the chat stream into state, and `currentCard()` decides which order card can still be confirmed. Server messages are written for assistants, so pass them through `toYou()` before showing them.
 - **Core services take `ctx: AuthContext` first** and filter every query on `ctx.userId`. Refusals are `TwiggyError` with a code from `packages/schemas/src/errors.ts`; wrap safety-relevant actions in `guarded()` so refusals reach the safety log. Use `deps.now()`, never `new Date()`.
 - **Lock order is `carts` → `order_previews` → `orders`** in every transaction. Every cart mutation bumps `version` and invalidates the active preview.
 - **The eval oracle must not import production code**, so a pricing bug can't grade itself.
@@ -81,6 +82,7 @@ Decisions that span packages:
 - `tests/sample-requests.int.test.ts` searches and orders all 40 sample requests and compares them with the oracle. Run it after touching search, pricing or the parser.
 - Genie's tests must pass without a model (`startApp()`) and with scripted ones (`startApp({ model, narration: 'llm' })`). No test calls Groq. `app.genie(profile)` gives a signed-in user without the slow password hashing.
 - An open `question` in Genie's state takes the next "yes". When adding a question, make sure a yes to it can't place an order.
+- `tests/web.int.test.ts` drives the web app in an installed Chrome and checks every screen with axe. Run it after touching `apps/web`.
 - Record real failures found by tests or evals in `docs/EVAL_LOG.md`; the hackathon walkthrough asks for one.
 
 `docs/API_SPECIFICATION.md` §2 is the single source of truth for pricing, ETA, budgets and the order lifecycle. Its constants were tuned so the feasible sample intents stay feasible; don't change them without re-checking the intents.

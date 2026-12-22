@@ -339,7 +339,6 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | GET | `/api/orders?status=&limit=&cursor=` | The user's orders, newest first |
 | GET | `/api/orders/:idOrCode` | Detail + `timeline` + `next_status_at` + `cancellable` (lazy simulator catch-up first) |
 | POST | `/api/orders/:idOrCode/cancel` | `{reason?}`. Returns the order, with `refund` when cancelled. |
-| GET | `/api/orders/:idOrCode/events` | **SSE**: `event: status`, `data: {status, at, eta_minutes_remaining}` |
 | GET | `/api/stream` | **SSE** per user: `cart.updated`, `order.updated`, `guardrail.triggered`. 15 s heartbeat, `Last-Event-ID` replay. The server closes the stream after 4 minutes; reconnect. |
 
 ### 4.7 Genie

@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Days 0 to 4 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API), Day 5 next: the web app. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 to 5 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API, the web app), Day 6 next: evals and the fix loop. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 

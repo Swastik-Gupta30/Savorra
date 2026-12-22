@@ -19,7 +19,7 @@ The brief (M6) asks for a script that runs **at least 25 intents end to end** an
 | L3 MCP protocol | Official SDK client over HTTP: `tools/list` snapshot, input/output schemas, auth, every error code | No | Every commit + post-deploy smoke | 100% |
 | L4 Hidden-style tasks | H01–H15 (§5) driven by a **scripted generic agent**, plus an LLM generic agent nightly | Scripted: no. Nightly: Groq | Every commit / nightly | 15/15 scripted |
 | L5 Genie end to end | 40 intents (§3) + 36 scenarios (§4) through `/api/chat` | Groq (replay in CI) | Replay per commit, live nightly | Targets in §11 |
-| L6 UI smoke | Playwright: sign in, chat, tool trace visible, cart panel updates, confirm, tracking advances | Replay | Per PR | Pass |
+| L6 UI smoke | Playwright in Chrome (`tests/web.int.test.ts`): sign up, chat, tool trace visible, cart panel updates, confirm, tracking advances, another assistant's changes appear, phone layout; axe checks WCAG 2.2 AA on every screen | None: templates | Per PR | Pass |
 
 A **differential test** compares production `computeBill`/`computeEta` with the oracle for all 3,000 dishes × 6 drop points × quantities 1–3. Any paisa of difference fails CI.
 

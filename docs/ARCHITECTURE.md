@@ -53,7 +53,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph browser["Browser"]
-    spa["Genie SPA: React 19 + Vite, AI SDK useChat, live cart, tracking"]
+    spa["Genie SPA: React 19 + Vite, streaming chat, live cart, tracking"]
   end
 
   subgraph server["twiggy-server (Node 22, Express 5)"]
@@ -61,7 +61,7 @@ flowchart TB
     http["HTTP layer: security headers, request ids, rate limits, body limits"]
     rest["REST router /api/*"]
     mcpep["MCP endpoint /mcp (stateless Streamable HTTP)"]
-    sse["SSE /api/stream and /api/orders/:id/events"]
+    sse["SSE /api/stream"]
     static["Static assets for the SPA"]
     authm["Auth module: sessions, PATs, eval and agent tokens"]
     agent["Genie agent runtime (package @twiggy/agent), an MCP client"]
@@ -328,10 +328,10 @@ twiggy-genie/
 | ORM | **Drizzle** | Prisma, Kysely | SQL-shaped, `FOR UPDATE` support, CHECK and partial indexes in schema, light runtime. |
 | Agent | **Vercel AI SDK v7** (`ai`, `@ai-sdk/groq` 4.x) and the MCP SDK's client + hand-written orchestrator | LangGraph.js, OpenAI Agents SDK, Mastra | Best streaming UI story (tool-call parts render natively = "visible tool calls"), first-party Groq provider, `activeTools`/`prepareStep` for per-step tool gating. The orchestrator (~500 lines) is easier to explain and test than a graph framework. |
 | LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), each falling back to the other, then `qwen/qwen3.8-27b` (preview), then templates | `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` (not available to our account) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
-| Web | **React 19 + Vite 8 SPA, Tailwind 4, shadcn/ui, `@ai-sdk/react`** | Next.js 16 | The app is behind login, so SSR buys nothing. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
+| Web | **React 19 + Vite 8 SPA, plain CSS, a small reader for the chat stream** | Next.js 16, Tailwind + shadcn/ui, `@ai-sdk/react` | The app is behind login, so SSR buys nothing. The design is our own, so a component kit would mostly be overridden, and the stream reader is one small file. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
 | Realtime | **SSE** | WebSocket, polling | One-directional server→client fits order and cart events. Works through every proxy, auto-reconnects. |
 | Auth | scrypt (built into Node, so no native module to ship) + opaque tokens (hash at rest) | argon2id, JWT | Revocable instantly, no key management, one indexed lookup per request. |
-| Tests | Vitest, supertest, Postgres via docker compose / Testcontainers, MCP SDK client, Playwright smoke | Jest | Fast, ESM-native. |
+| Tests | Vitest, supertest, Postgres via docker compose / Testcontainers, MCP SDK client, Playwright and axe in Chrome | Jest | Fast, ESM-native. |
 
 ## 12. Architecture decision records (summary)
 
