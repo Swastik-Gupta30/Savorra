@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Checksummed: keep the dataset byte-for-byte on every platform.
+data/twiggy_genie_v1/** -text
