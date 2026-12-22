@@ -2,6 +2,13 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-22 · "Shell fish" blocked fish, but not prawns or crab
+
+- **Symptom:** a test that phrases tool inputs the way AI assistants do sent the allergy as "shell fish", in two words. The server applied it as an allergy to fish, so prawn and crab dishes were still offered.
+- **Cause:** the allergen word list only had "shellfish". A phrase it doesn't know blocks every allergen mentioned in it, and "shell fish" mentions fish.
+- **Change:** "shell fish" is now in the list, with "treenut", "crustacean", "squid", "oyster", "khoya", "whey", "semolina", "mayonnaise" and other everyday words that were missing.
+- **Result:** the new spellings are tests, and every word in the list still passes in all ten sentence patterns.
+
 ## 2026-12-22 · Searching for "no dairy curry" offered curries with dairy
 
 - **Symptom:** the 40 sample requests and 1,056 random searches all matched the oracle, but trying 38 more phrasings by hand found that "no dairy curry" only added a note saying "no" and "dairy" were not understood. Dishes with dairy were still offered. "Non veg biryani" also listed paneer biryani first.

@@ -22,6 +22,10 @@ describe('parseAllergens', () => {
     ['eggs', ['egg']],
     ['prawns', ['shellfish']],
     ['seafood', ['shellfish', 'fish']],
+    ['Shell fish', ['shellfish']],
+    ['shell-fish', ['shellfish']],
+    ['treenuts', ['tree_nut']],
+    ['crustaceans', ['shellfish']],
     ['til', ['sesame']],
   ])('%s', (term, expected) => {
     expect(parseAllergens([term])).toEqual({ allergens: expected, customTerms: [] });

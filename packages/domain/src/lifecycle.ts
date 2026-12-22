@@ -23,8 +23,10 @@ const isActive = (status: OrderStatus): status is ActiveStatus => status in NEXT
 export const nextStatus = (status: OrderStatus): OrderStatus | null =>
   isActive(status) ? NEXT[status] : null;
 
+/** Until the kitchen starts. */
+export const CANCELLABLE_STATUSES: readonly OrderStatus[] = ['PLACED', 'ACCEPTED'];
 export const isCancellable = (status: OrderStatus): boolean =>
-  status === 'PLACED' || status === 'ACCEPTED';
+  CANCELLABLE_STATUSES.includes(status);
 
 /** Real time never drops below these, so a user always has 75 seconds to cancel. */
 const FLOOR_MS: Partial<Record<OrderStatus, number>> = { PLACED: 30_000, ACCEPTED: 45_000 };
