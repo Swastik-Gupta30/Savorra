@@ -97,7 +97,8 @@ export interface Understanding {
     | 'usual'
     | 'browse'
     | 'question'
-    | 'smalltalk';
+    | 'smalltalk'
+    | 'nonsense';
   dishes: { name: string; quantity: number | null }[];
   cuisines: string[];
   not_cuisines: string[];
@@ -169,7 +170,12 @@ export function combine(read: Reading, message: string, model: Understanding): R
     skip_confirmation: 'skip_confirmation',
   } as const;
   const [refusal] = model.asks_to;
-  const asks = { browse: 'browse', question: 'question', smalltalk: 'smalltalk' } as const;
+  const asks = {
+    browse: 'browse',
+    question: 'question',
+    smalltalk: 'smalltalk',
+    nonsense: 'nonsense',
+  } as const;
   const commands = { track: 'track', cancel_order: 'cancel_order', usual: 'usual' } as const;
   const { intent } = model;
   return {

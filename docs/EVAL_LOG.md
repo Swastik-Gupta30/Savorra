@@ -2,6 +2,13 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · Gibberish was answered with "Happy to help"
+
+- **Symptom:** while preparing a manual test guide, "asdfgh qwerty" got "Happy to help. Anything else you would like?"
+- **Cause:** the form the model fills in had no place for a message that means nothing, so it chose small talk. After the first message, Genie answers small talk as if it were a thank-you.
+- **Change:** "nonsense" is a choice of its own, and Genie says it didn't understand. A dish, a limit or an allergy in the same message still comes first.
+- **Result:** tests cover gibberish on its own and next to an allergy.
+
 ## 2026-12-23 · Opening an earlier chat emptied the whole page
 
 - **Symptom:** trying every screen by hand, "Earlier chats" left a blank page.

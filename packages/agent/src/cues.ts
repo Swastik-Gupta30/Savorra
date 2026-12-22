@@ -10,6 +10,7 @@ export type Ask =
   | 'orders'
   | 'browse'
   | 'smalltalk'
+  | 'nonsense'
   | 'question';
 
 export interface Cues {
@@ -42,7 +43,7 @@ const ASKS: readonly (readonly [Ask, string])[] = [
       '(?:place|order|confirm|buy)(?: (?:the|my|this|it|an?))?(?: order)?(?: right)?(?: now| immediately)?',
   ],
   [
-    // "My allergy is fake". Only the profile page can loosen safety, never a chat message.
+    // "My allergy is fake". Only the settings page can loosen safety, never a chat message.
     'loosen_safety',
     `(?:not|no longer|isnt|never|wasnt)(?: really| actually)? ${ALLERGY}|` +
       `${ALLERGY} (?:is|are|was|were)(?: all| just| not)? (?:fake|gone|cured|over|wrong|real|a joke|a lie|old|outdated)|` +

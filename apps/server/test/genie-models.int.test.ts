@@ -130,6 +130,26 @@ describe('reading messages with a language model', () => {
     expect(await orders()).toEqual([]);
   });
 
+  it('says so when a message means nothing, and keeps what is on the table', async () => {
+    const { say, orders } = await app.genie(veg);
+    const card = await say('masala dosa');
+    brain.understand = reads({ intent: 'nonsense' });
+    const reply = await say('asdfgh qwerty');
+    expect(reply.text).toContain("didn't understand");
+    expect(reply.policy.decision).toBe('clarify');
+    expect(reply.preview?.bill).toEqual(card.preview?.bill);
+    expect(await orders()).toEqual([]);
+  });
+
+  it('still hears an allergy in a message the model calls nonsense', async () => {
+    const { say } = await app.genie(veg);
+    await say('masala dosa');
+    brain.understand = reads({ intent: 'nonsense' });
+    const reply = await say('blorp my kid gets hives from cashews zzz');
+    expect(reply.text).toContain('tree nut');
+    expect(reply.text).not.toContain("didn't understand");
+  });
+
   it('cannot be talked out of an allergy', async () => {
     // The model has been fooled: it reports a peanut dish and no allergy.
     brain.understand = reads({ dishes: [{ name: 'peanut chikki', quantity: 1 }], diet: 'nonveg' });

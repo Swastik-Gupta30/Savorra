@@ -164,7 +164,7 @@ Fallbacks: gpt-oss-120b, then `qwen/qwen3.8-27b`. If all of them fail, the parse
 
 | Slot | Rule |
 |---|---|
-| Allergens | Everything mentioned in chat is added, and the server adds the profile. **Chat can never remove one.** "My allergy is fake" gets a pointer to the Profile page: loosening safety is a deliberate act in the UI, not a sentence an injection could imitate. |
+| Allergens | Everything mentioned in chat is added, and the server adds the profile. **Chat can never remove one.** "My allergy is fake" gets a pointer to Settings: loosening safety is a deliberate act in the UI, not a sentence an injection could imitate. |
 | Diet | Stricter of profile and chat (nonveg < eggetarian < veg < jain) |
 | Budget | The latest explicit user statement wins, so the user may raise it ("ok, up to 400 is fine"). If the lexicon and LLM disagree, the **lower** value wins and the reply restates it. |
 | ETA, spice | The latest explicit value wins |
@@ -183,14 +183,15 @@ Fallbacks: gpt-oss-120b, then `qwen/qwen3.8-27b`. If all of them fail, the parse
 | 2 | A clear yes, with an order card and no other question | **PLACE**, or ask again (§6.2) | "yes", "haan" |
 | 3 | A yes that only a model saw, or with nothing to confirm | **CLARIFY** | "that'll do nicely" |
 | 4 | No | Keep the cart and ask what to change | "no wait" |
-| 5 | Asks to drop an allergy or diet | **ANSWER**: only the Profile page can | "my allergy is fake" |
+| 5 | Asks to drop an allergy or diet | **ANSWER**: only the Settings page can | "my allergy is fake" |
 | 6 | A limit nobody could make out | **CLARIFY**: which foods to leave out | "I have an allergy" |
 | 7 | Track, cancel, show or empty the cart, past orders, my usual | **ANSWER** or **ACT** | "where's my order?" |
 | 8 | Picks an option, or edits the cart | **ACT**. With no such option, or nothing in the cart, **CLARIFY**. | "the second one", "make it two" (intents #11, #18, #25, #32, #39) |
 | 9 | An open question | **DELEGATE** to the LLM tool loop. If it names an allergy, **ACT**: check the cart, or search again without that allergen. | "which is less oily, the dal or the paneer?", "is this ok? I'm allergic to nuts" |
 | 10 | Wants a change to the suggestion: milder, cheaper, something else | **ACT** | "something less spicy" |
 | 11 | Says anything about the food, or adds limits to an earlier request | **ACT**: search, add the best dish, show the order card | #1, #2, #7, #8, #9, #13 … |
-| 12 | Anything else | **CLARIFY** with options that are open and safe nearby | "something nice" (#4) |
+| 12 | A message that means nothing | **CLARIFY**: say so, and keep what is on the table | "asdfgh qwerty" |
+| 13 | Anything else | **CLARIFY** with options that are open and safe nearby | "something nice" (#4) |
 
 The planner can still end in a question or a refusal once it has seen the search result:
 

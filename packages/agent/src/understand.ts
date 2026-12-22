@@ -28,6 +28,7 @@ const schema = z.strictObject({
     'browse',
     'question',
     'smalltalk',
+    'nonsense',
   ]),
   dishes: z.array(z.strictObject({ name: z.string(), quantity: z.number().nullable() })),
   cuisines: z.array(z.enum(CUISINES)),
@@ -82,7 +83,8 @@ intent:
 - usual: repeat a past order
 - browse: they want to see what is available before choosing
 - question: they ask something about a dish, a restaurant or food that needs an explanation or a comparison
-- smalltalk: greetings, thanks, or anything not about food`;
+- smalltalk: greetings, thanks, or anything not about food
+- nonsense: random letters or words that mean nothing. Never a misspelled dish, or a language you can read`;
 
 /**
  * Reads a message the parser couldn't fully explain. The model sees the user's words, dish names in

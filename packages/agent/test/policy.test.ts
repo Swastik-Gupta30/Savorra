@@ -38,6 +38,13 @@ function step(message: string, situation: Partial<ConversationState>, more: Part
 }
 
 describe('ask or act', () => {
+  it('treats a message as nonsense only when nothing in it can be used', () => {
+    const more: Partial<Reading> = { ask: 'nonsense', unclear: [] };
+    expect(step('asdfgh qwerty', card, more)).toBe('nonsense');
+    expect(step('masala dosa', fresh, more)).toBe('new');
+    expect(step('no dairy', card, more)).toBe('limits');
+  });
+
   it.each([
     // [message, what is on the table, what Genie does]
     ['masala dosa', fresh, 'new'],

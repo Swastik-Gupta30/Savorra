@@ -364,6 +364,28 @@ async function carryOut(t: Turn, plan: Plan, action: CardAction | null): Promise
       return delegate(t);
     case 'smalltalk':
       return smalltalk(t);
+    case 'nonsense':
+      // Show the waiting order again, so a "yes" that follows can only mean that one.
+      if (state.preview)
+        return showOrder(
+          t,
+          [],
+          say(
+            t,
+            "Sorry, I didn't understand that. This order is still waiting for your yes:",
+            'Maaf kijiye, yeh samajh nahi aaya. Yeh order abhi bhi aapki "haan" ka intezaar kar raha hai:',
+          ),
+        );
+      return {
+        say: say(
+          t,
+          "Sorry, I didn't understand that. You can tell me a dish, a budget or what you're in the mood for.",
+          'Maaf kijiye, yeh samajh nahi aaya. Aap koi dish, budget ya mood bata sakte hain.',
+        ),
+        // Whatever was on the table is still there.
+        question: state.question,
+        options: state.options,
+      };
     case 'loosen_safety':
       return keepSafety(t);
     case 'skip_confirmation':
@@ -512,7 +534,7 @@ async function smalltalk(t: Turn): Promise<Outcome> {
   };
 }
 
-/** Chat can only make safety stricter. Loosening it takes the profile page. */
+/** Chat can only make safety stricter. Loosening it takes the settings page. */
 async function keepSafety(t: Turn): Promise<Outcome> {
   const answer = await call(t, 'get_profile', {});
   const saved = answer.ok
@@ -525,8 +547,8 @@ async function keepSafety(t: Turn): Promise<Outcome> {
   return {
     say: say(
       t,
-      `I can't switch off your diet or allergy settings from a chat, so I'll keep following them${saved.length > 0 ? ` (${listed(saved)})` : ''}. If they are out of date, you can change them on your Profile page.`,
-      `Diet aur allergy settings chat se nahi hat sakti, isliye main unhe follow karti rahungi${saved.length > 0 ? ` (${listed(saved, 'aur')})` : ''}. Agar purani hain, toh Profile page par badal sakte hain.`,
+      `I can't switch off your diet or allergy settings from a chat, so I'll keep following them${saved.length > 0 ? ` (${listed(saved)})` : ''}. If they are out of date, you can change them in Settings.`,
+      `Diet aur allergy settings chat se nahi hat sakti, isliye main unhe follow karti rahungi${saved.length > 0 ? ` (${listed(saved, 'aur')})` : ''}. Agar purani hain, toh Settings mein badal sakte hain.`,
     ),
     question: null,
   };

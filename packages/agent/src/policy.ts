@@ -27,6 +27,7 @@ export interface Plan {
     | 'orders'
     | 'browse'
     | 'smalltalk'
+    | 'nonsense'
     | 'loosen_safety'
     | 'skip_confirmation'
     | 'address'
@@ -81,7 +82,7 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
   }
 
   if (r.ask === 'loosen_safety')
-    return plan('answer', 'loosen_safety', 'Safety settings only change on the profile page');
+    return plan('answer', 'loosen_safety', 'Safety settings only change on the Settings page');
   if (r.unclearLimit)
     return plan('clarify', 'ask_avoid', "Genie couldn't make out what to leave out");
 
@@ -135,5 +136,6 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
   }
   if ((r.cheaper || r.another) && hasAnchor(ledger))
     return plan('act', 'new', 'You asked for something else');
+  if (r.ask === 'nonsense') return plan('clarify', 'nonsense', "Genie couldn't make sense of that");
   return plan('clarify', 'ask_food', "You haven't said what kind of food you want");
 }
