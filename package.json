@@ -19,6 +19,7 @@
     "test:unit": "vitest run --project unit",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
+    "eval:mcp": "pnpm --filter @twiggy/evals mcp-tasks",
     "db:generate": "pnpm --filter @twiggy/db generate",
     "db:migrate": "pnpm --filter @twiggy/db migrate",
     "db:seed": "pnpm --filter @twiggy/db seed"
