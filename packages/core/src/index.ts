@@ -3,6 +3,7 @@ import { accountService } from './accounts';
 import { recordToolCall, type ToolCall } from './audit';
 import { cartService } from './cart';
 import { catalogService } from './catalog';
+import { changeService } from './changes';
 import { checkoutService } from './checkout';
 import type { AuthContext, Deps } from './context';
 import { conversationService } from './conversations';
@@ -12,6 +13,7 @@ import { orderService } from './orders';
 import { countRequest, type RateLimit } from './rate-limit';
 
 export { SESSION_DAYS } from './accounts';
+export type { Position } from './changes';
 export type { AuthContext, CoreConfig, Deps } from './context';
 export { TwiggyError } from './errors';
 export type { Turn, TurnResult } from './conversations';
@@ -19,10 +21,12 @@ export type { Headroom, LlmLimits } from './llm-quota';
 export type { RateLimit, RateLimitState } from './rate-limit';
 
 export function createServices(deps: Deps) {
+  const cart = cartService(deps);
   return {
     accounts: accountService(deps),
     catalog: catalogService(deps),
-    cart: cartService(deps),
+    cart,
+    changes: changeService(deps, cart),
     checkout: checkoutService(deps),
     orders: orderService(deps),
     conversations: conversationService(deps),

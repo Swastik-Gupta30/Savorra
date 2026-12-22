@@ -146,6 +146,8 @@ export function createAuth(services: Services, config: ServerConfig) {
     clientKey,
     /** For AI clients: cookies are never looked at. */
     fromHeader,
+    /** For handlers that write their own response. The caller is in `res.locals.ctx`. */
+    signedIn: [authenticate],
     /** Wraps a handler that needs a signed-in user. What it returns is sent as JSON. */
     user: (
       handler: (ctx: AuthContext, req: Request, res: Response) => Promise<unknown>,

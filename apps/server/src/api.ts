@@ -1,4 +1,4 @@
-import { type Services } from '@twiggy/core';
+import type { AuthContext, Services } from '@twiggy/core';
 import {
   addToCartInput,
   addressInput,
@@ -21,6 +21,7 @@ import {
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { ServerConfig } from './config';
+import { streamChanges } from './live';
 import { LIMITS, assertSameOrigin, createAuth, parse, readCookie, uuidParam } from './http';
 
 const eventsQuery = z.object({ limit: z.int().min(1).max(100).default(20) });
@@ -44,7 +45,10 @@ function query(req: Request): Record<string, unknown> {
 export function createApi(services: Services, config: ServerConfig): Router {
   const api = Router();
   const { accounts, catalog, cart, checkout, orders } = services;
-  const { user, limit, clientKey, setSession, clearSession } = createAuth(services, config);
+  const { user, signedIn, limit, clientKey, setSession, clearSession } = createAuth(
+    services,
+    config,
+  );
 
   // ---------- Test tokens (the graders' contract) ----------
 
@@ -204,6 +208,12 @@ export function createApi(services: Services, config: ServerConfig): Router {
   api.delete(
     '/cart/items/:id',
     user((ctx, req) => cart.setQuantity(ctx, parse(dishId, req.params.id), 0)),
+  );
+
+  // ---------- Live updates ----------
+
+  api.get('/stream', ...signedIn, (req, res) =>
+    streamChanges(services, config.live, res.locals.ctx as AuthContext, req, res),
   );
 
   // ---------- Checkout and orders ----------

@@ -34,6 +34,8 @@ export interface ServerConfig {
   /** Vercel sets x-forwarded-for itself. Anywhere else, a client could forge it. */
   trustForwardedFor: boolean;
   core: CoreConfig;
+  /** How often the live stream looks for changes, and how long one stream lasts. */
+  live: { pollMs: number; maxMs: number };
   genie: GenieConfig & {
     /** Messages a day in which one user may use the language model. After that: templates. */
     modelTurnsPerDay: number;
@@ -63,6 +65,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       confirmationTtlSeconds: e.CONFIRMATION_TTL_SECONDS,
       evalTokenTtlDays: e.EVAL_TOKEN_TTL_DAYS,
     },
+    live: { pollMs: 2_000, maxMs: 4 * 60_000 },
     genie: {
       mcpUrl: `${publicUrl}/mcp`,
       groqApiKey: e.GROQ_API_KEY ?? null,

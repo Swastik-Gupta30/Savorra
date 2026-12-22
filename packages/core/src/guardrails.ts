@@ -1,5 +1,5 @@
 import { guardrailEvents } from '@twiggy/db';
-import type { ErrorCode } from '@twiggy/schemas';
+import type { ErrorCode, GuardrailOut } from '@twiggy/schemas';
 import { desc, eq } from 'drizzle-orm';
 import type { AuthContext, Deps } from './context';
 import { TwiggyError } from './errors';
@@ -48,10 +48,17 @@ export async function listGuardrailEvents({ db }: Deps, ctx: AuthContext, limit:
     .where(eq(guardrailEvents.userId, ctx.userId))
     .orderBy(desc(guardrailEvents.id))
     .limit(limit);
-  return rows.map(({ kind, subject, details, at }) => ({
-    kind,
-    subject,
-    details,
-    at: at.toISOString(),
-  }));
+  return rows.map(eventView);
 }
+
+export const eventView = ({
+  kind,
+  subject,
+  details,
+  at,
+}: typeof guardrailEvents.$inferSelect): GuardrailOut => ({
+  kind,
+  subject,
+  details: details as GuardrailOut['details'],
+  at: at.toISOString(),
+});

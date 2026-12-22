@@ -16,6 +16,7 @@ describe('readConfig', () => {
         confirmationTtlSeconds: 300,
         evalTokenTtlDays: 7,
       },
+      live: { pollMs: 2_000, maxMs: 240_000 },
     });
   });
 

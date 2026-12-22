@@ -20,6 +20,8 @@ export interface AppOptions {
   /** Genie's language models, by id. Without one Genie works from its parser and templates. */
   model?: (id: string) => LanguageModel;
   narration?: 'llm' | 'template';
+  /** The time the app thinks it is. It moves only with `wait()`. */
+  startAt?: number;
 }
 
 /** What Genie sent back for one message. */
@@ -39,16 +41,21 @@ export interface GenieReply {
 }
 
 /** The real app on a database of its own. */
-export async function startApp({ model, narration = 'template' }: AppOptions = {}) {
+export async function startApp({
+  model,
+  narration = 'template',
+  startAt = Date.parse('2026-12-23T08:00:00Z'),
+}: AppOptions = {}) {
   const { db, drop } = await createTestDatabase();
   await seedCatalog(db, await readDataset());
-  let time = Date.parse('2026-12-23T08:00:00Z');
+  let time = startAt;
   const server = createServer().listen(0);
   const mcpUrl = `http://localhost:${(server.address() as AddressInfo).port}/mcp`;
   const base = readConfig({});
   const config = {
     ...base,
     trustForwardedFor: true,
+    live: { pollMs: 25, maxMs: 10_000 },
     genie: { ...base.genie, mcpUrl, narration },
   };
   const app = createApp({

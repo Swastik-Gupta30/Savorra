@@ -59,7 +59,7 @@ async function settle(deps: Deps, tx: Tx, order: OrderRow): Promise<OrderRow> {
 }
 
 /** Settles every order of this user that has a step due. */
-async function settleDue(deps: Deps, ctx: AuthContext): Promise<void> {
+export async function settleDue(deps: Deps, ctx: AuthContext): Promise<void> {
   const due = and(eq(orders.userId, ctx.userId), lte(orders.nextTransitionAt, deps.now()));
   const [any] = await deps.db.select({ id: orders.id }).from(orders).where(due).limit(1);
   if (!any) return;

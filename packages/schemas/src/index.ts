@@ -2,5 +2,6 @@
 export * from './chat';
 export * from './errors';
 export * from './inputs';
+export * from './live';
 export * from './outputs';
 export * from './tools';
