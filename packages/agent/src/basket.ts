@@ -1,3 +1,4 @@
+import { parseAllergens } from '@twiggy/domain/lexicon';
 import type { CartOut, DishOut, PreviewOut } from '@twiggy/schemas';
 import type { Edit } from './reading';
 import {
@@ -961,6 +962,15 @@ export async function applyLimits(t: Turn): Promise<Outcome> {
     }
     return newRequest(t, 'swap_suggestion');
   }
+  const checked = parseAllergens(reading.avoid).allergens.map(readable);
+  if (checked.length > 0)
+    t.opening.push(
+      say(
+        t,
+        `I checked for ${listed(checked, 'or')}: nothing in this order lists ${checked.length === 1 ? 'it' : 'them'}.`,
+        `Maine check kiya: is order mein ${listed(checked, 'ya')} nahi likha hai.`,
+      ),
+    );
   return showOrder(t);
 }
 

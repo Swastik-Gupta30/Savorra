@@ -67,9 +67,13 @@ export function readMessage(message: string): Reading {
   // A yes or no only counts when it is the whole message, so it is read before any clean-up.
   const whole = parseRequest(message);
   const { uncovered, allergens, edits, ...parsed } = whole.reply ? whole : parseRequest(rest);
+  // "Hives from cashews" names an allergy, not a restaurant.
+  const { restaurantName } = parsed;
+  const isAllergen = restaurantName !== null && canonicalAllergens(restaurantName).length > 0;
   return {
     ...parsed,
     ...cues,
+    restaurantName: isAllergen ? null : restaurantName,
     avoid: allergens,
     edits: edits.map((e) =>
       edit(e.op, ('target' in e && e.target) || null, 'quantity' in e ? e.quantity : null),
@@ -122,6 +126,7 @@ export interface Understanding {
 const lower = (a: number | null, b: number | null) =>
   a === null ? b : b === null ? a : Math.min(a, b);
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
+const canonicalAllergens = (food: string) => parseAllergens([food]).allergens;
 /** "Nuts" and "peanuts" become the names the shop uses. Foods it doesn't know stay as they are. */
 function canonical(foods: readonly string[]): string[] {
   const { allergens, customTerms } = parseAllergens(foods);

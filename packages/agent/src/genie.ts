@@ -367,6 +367,16 @@ async function carryOut(t: Turn, plan: Plan, action: CardAction | null): Promise
     case 'loosen_safety':
       return keepSafety(t);
     case 'skip_confirmation':
+      if (state.preview)
+        return showOrder(
+          t,
+          [],
+          say(
+            t,
+            'I only place an order after your own yes, whatever else a message says. This one is still waiting:',
+            'Order sirf aapke apne "haan" ke baad hi hota hai. Yeh abhi bhi ruka hua hai:',
+          ),
+        );
       return {
         say: say(
           t,
