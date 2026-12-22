@@ -1,0 +1,17 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@types/node': 22.20.8
+  # typescript-eslint supports TypeScript < 6.1, so 7.x has to wait.
+  typescript: 6.0.3
+  vitest: 5.1.2
+  zod: 4.6.7
+
+# Refuse brand-new releases (a supply-chain precaution) instead of silently waiving the check.
+minimumReleaseAgeStrict: true
+
+# esbuild works without its install script.
+allowBuilds:
+  esbuild: false

@@ -1,0 +1,27 @@
+{
+  "name": "@twiggy/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.js",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@twiggy/agent": "workspace:*",
+    "@twiggy/core": "workspace:*",
+    "@twiggy/db": "workspace:*",
+    "@twiggy/domain": "workspace:*",
+    "@twiggy/schemas": "workspace:*",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/supertest": "7.2.1",
+    "esbuild": "0.28.2",
+    "supertest": "7.3.2",
+    "tsx": "4.23.16"
+  }
+}
