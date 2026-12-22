@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), the REST API and MCP server in `apps/server`, and the oracle and 15 MCP ordering tasks in `packages/evals`. The web page is a placeholder and `agent` is empty. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), `packages/agent` (Genie), the REST API, MCP server and `/api/chat` in `apps/server`, and the oracle and 15 MCP ordering tasks in `packages/evals`. The web page is still a placeholder. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -63,6 +63,8 @@ Decisions that span packages:
 - **Safety rules live in the commerce core (`packages/core` + `packages/domain`), never in prompts.** REST and MCP are thin adapters over the same services. Third-party assistants use the MCP server too, so only server-side checks bind every client.
 - **Genie reaches the core only through `/mcp`** over HTTP to its own configured URL, never one taken from the `Host` header. `packages/agent` may import `schemas` and the domain lexicon, never `db` or `core`; a lint rule enforces this.
 - **No LLM calls in the commerce or MCP path.** Genie is planner-first to fit Groq's free-tier quota: code parses, decides whether to ask or act, and plans tool calls. The LLM only interprets free-form text, phrases replies and runs a capped tool loop for open-ended requests. Templates take over when quota runs out.
+- **How a Genie turn runs** (`packages/agent/src/genie.ts`): `reading.ts` parses, `understand.ts` asks a model only about leftover words, `policy.ts` picks the step, `basket.ts`/`search.ts`/`orders.ts` carry it out, and `narrate.ts` may rephrase the template. `problemWith()` checks everything a model writes, and a failed check sends the template.
+- **Never let safety depend on the model noticing something.** Allergies, limits and a yes are read by code first, and the model can only add to them. Only `orders.ts` may call `place_order`.
 - **Serverless: no state in memory and no background timers.** The order simulator is applied when an order is read or cancelled, SSE polls Postgres, and rate limits and the Groq budget are database rows. Requests end within 300 s.
 - **A push to `main` deploys to production.** Say so when asking to push.
 - **Two-phase checkout.** `preview_order` issues a single-use confirmation id bound to the user, cart version, snapshot hash, address and profile. `place_order` re-validates all of it in one transaction. In Genie, only the confirmation state machine calls `place_order`, never the LLM.
@@ -77,6 +79,8 @@ Decisions that span packages:
 - The request parser must list every word it didn't understand in `uncovered`. Never add a negation, contrast or safety word to its filler list.
 - Tests that need Postgres are named `*.int.test.ts` and use `createTestDatabase()` from `@twiggy/db/testing`, which gives each file its own database. `packages/core/test/world.ts` and `apps/server/test/client.ts` build on it, with a clock the test controls.
 - `tests/sample-requests.int.test.ts` searches and orders all 40 sample requests and compares them with the oracle. Run it after touching search, pricing or the parser.
+- Genie's tests must pass without a model (`startApp()`) and with scripted ones (`startApp({ model, narration: 'llm' })`). No test calls Groq. `app.genie(profile)` gives a signed-in user without the slow password hashing.
+- An open `question` in Genie's state takes the next "yes". When adding a question, make sure a yes to it can't place an order.
 - Record real failures found by tests or evals in `docs/EVAL_LOG.md`; the hackathon walkthrough asks for one.
 
 `docs/API_SPECIFICATION.md` §2 is the single source of truth for pricing, ETA, budgets and the order lifecycle. Its constants were tuned so the feasible sample intents stay feasible; don't change them without re-checking the intents.

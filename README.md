@@ -4,7 +4,7 @@ Order food from any AI assistant, safely. Twiggy is a food-ordering backend with
 
 **Live at https://savorra-sand.vercel.app**, with the MCP server at `https://savorra-sand.vercel.app/mcp`.
 
-> **Status: under construction.** The ordering API and the MCP server work end to end: search, cart, two-step checkout and order tracking. Genie, our own chat app, is next; see the [project plan](docs/PROJECT_PLAN.md).
+> **Status: under construction.** The ordering API, the MCP server and Genie's chat API work end to end: search, cart, two-step checkout and order tracking. The web app around Genie is next; see the [project plan](docs/PROJECT_PLAN.md).
 
 ## Run it locally
 
@@ -89,6 +89,16 @@ Then ask for something: _"Order something spicy under ₹300 that arrives in 30 
 ## Why an order needs a confirmation id
 
 `preview_order` returns the exact total and a `confirmation_id`, and only that id can place the order. It works once, for 5 minutes, and only while the cart, prices, address and profile stay the same. A prompt can ask an assistant to confirm first, but only the server can make sure of it, for every assistant. The [MCP design](docs/MCP_DESIGN.md#6-the-confirmation-protocol-two-phase-checkout) has the details.
+
+## Genie, our own agent
+
+Genie orders through the same MCP server as every other assistant. Code decides and a language model helps with words:
+
+- **Code** reads the message, keeps track of the budget, time limit, diet and allergies, decides whether to ask or act, and places an order only after a clear yes to the exact bill. Orders above ₹2,000 need a second yes.
+- **The language model** (Groq's free tier) reads sentences the parser can't, looks up answers to open questions and phrases suggestions. Every reply it writes is checked against the facts first.
+- **Without the model**, for example when the free quota has run out, Genie answers from templates and still takes orders.
+
+The [agent design](docs/AGENT_DESIGN.md) explains how it decides to ask or act.
 
 ## Order over REST
 

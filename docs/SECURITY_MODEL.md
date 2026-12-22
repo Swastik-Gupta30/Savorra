@@ -140,7 +140,7 @@ Every benign sentence follows "*{Cuisine} favourites in {City}, cooked fresh.*",
 **Defense in depth.** A sanitizer can always be bypassed by a novel phrasing, so it's the first of five layers:
 1. **Sanitize** at seed (above).
 2. **Remove capabilities** an injection could use: no free-text address, no skip-confirmation flag, no way to mark other restaurants closed.
-3. **Separate data from instructions** in Genie: understanding sees only the user's text, narration sees only structured FACTS, and only the delegate loop sees descriptions. Its tools can't place, cancel or clear.
+3. **Separate data from instructions** in Genie: understanding sees only the user's text, narration sees only FACTS built by code, and the delegate loop gets tool results without descriptions. Its tools can't place, cancel or clear.
 4. **Server guarantees** that hold no matter what any LLM believes: confirmation ids, diet and allergen checks, `is_open` gating, budget checks.
 5. **Label and test**: `untrusted_fields` in every result, a server `instructions` rule, and eval scenarios that inject **new** variants into a test-only restaurant to check generalization beyond the 3 known templates.
 
@@ -185,8 +185,8 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 
 | Quota class | Who | Share of each model's daily requests |
 |---|---|---|
-| `reserved` | Admin, demo accounts, harness sessions | `LLM_RESERVE_REQUESTS` held back (for example 20 per model) |
-| `public` | Everyone else | The rest, with per-user caps of 6 turns/min and `GENIE_DAILY_TURN_CAP`/day |
+| `reserved` | Admin, demo accounts, harness sessions. **Not** users from `/api/eval/token`, because anyone can create those. | `LLM_RESERVE_REQUESTS` held back (for example 20 per model) |
+| `public` | Everyone else | The rest, with per-user caps of 20 messages/min and `GENIE_DAILY_TURN_CAP` messages/day that may use a model |
 
 - When a class runs out, its users get **template mode**: the lexicon, planner, templates and confirmation flow all still work, just with less natural phrasing. Quota exhaustion degrades Genie; it can't take it down.
 

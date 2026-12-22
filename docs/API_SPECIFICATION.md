@@ -346,10 +346,10 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/chat` | **Session only.** Body `{conversation_id?, message: {text} \| {action: {type: "confirm" \| "reject", confirmation_id}}}`. The response is an **AI SDK UI message stream**: text deltas, tool-call parts (the visible trace), and data parts `data-cart`, `data-preview`, `data-order`, `data-options`, `data-policy`, `data-quota`. One turn at a time per conversation (409 if a turn is in flight). |
-| POST | `/api/voice/transcribe` | **Session only** (bonus). `multipart/form-data` audio (webm/opus, ≤ 30 s, ≤ 1 MB) proxied to Groq `whisper-large-v3-turbo`. Returns `{text, language}`, and the client then sends `text` to `/api/chat`. |
-| GET | `/api/conversations` | List |
-| GET | `/api/conversations/:id` | Messages + state summary (constraints, stage) |
+| POST | `/api/chat` | **Session only.** Body `{conversation_id?, message: {text} \| {action: {type: "confirm" \| "confirm_high_value" \| "reject", confirmation_id}}}`, with `text` up to 1,000 characters. Without a `conversation_id` it starts a conversation, whose id comes in the metadata of the `start` part. The response is an **AI SDK UI message stream**: tool-call parts as they happen (the visible trace), the reply as text deltas, and data parts `data-policy`, `data-cart`, `data-preview`, `data-options`, `data-order`, `data-quota` (types in `packages/schemas/src/chat.ts`). One turn at a time per conversation: `CONVERSATION_BUSY` before the stream starts. A failure after that arrives as an `error` part. |
+| POST | `/api/voice/transcribe` | **Not built yet** (bonus). **Session only.** `multipart/form-data` audio (webm/opus, ≤ 30 s, ≤ 1 MB) proxied to Groq `whisper-large-v3-turbo`. Returns `{text, language}`, and the client then sends `text` to `/api/chat`. |
+| GET | `/api/conversations` | **Session only**, as are the next two. The latest 30: `{conversation_id, title, updated_at}` |
+| GET | `/api/conversations/:id` | The same, with `messages[]`: `{id, role, parts, created_at}`. The parts are those of the stream, so the web app can show an old chat like a new one. |
 | DELETE | `/api/conversations/:id` | Delete |
 
 ### 4.8 Admin and demo (admin users, session only)
@@ -387,7 +387,7 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | `CONFIRMATION_STALE` | 409 | Cart, price, availability, open status or profile changed, or superseded | "Re-preview and show the new summary" |
 | `CONFIRMATION_USED` | 409 | Already placed | `details {order_code}` |
 | `ORDER_NOT_CANCELLABLE` | 422 | Status at or past `PREPARING` | `details {status}` |
-| `CONVERSATION_BUSY` | 409 | A Genie turn is already running | – |
+| `CONVERSATION_BUSY` | 409 | Genie is still answering the last message | "Wait for the reply to your last message." |
 | `RATE_LIMITED` | 429 | Too many requests | `retry_after_seconds` |
 | `INTERNAL` | 500 | Unexpected | `request_id` for support |
 
@@ -399,5 +399,5 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | REST per user | 300 requests/min |
 | `/api/auth/signup` and `/login` per IP | 10/min |
 | `/api/eval/token` per IP | 60/min, with a global cap of 2,000/day (eval users auto-expire after 7 days) |
-| `/api/chat` per user | 6 turns/min and `GENIE_DAILY_TURN_CAP` turns/day (default 60), so one account can't drain the shared Groq free-tier quota. `LLM_RESERVE_REQUESTS` holds part of each model's daily requests for the demo and eval accounts. When quota runs low, Genie switches to template replies instead of failing (AGENT_DESIGN §13). |
-| Body size | 32 KB (64 KB for `/api/chat`) |
+| `/api/chat` per user | 20 messages/min. `GENIE_DAILY_TURN_CAP` messages/day (default 60) may use the language model, so one account can't drain the shared Groq free-tier quota. `LLM_RESERVE_REQUESTS` holds part of each model's daily requests for the demo and eval accounts. When quota runs low, Genie switches to template replies instead of failing (AGENT_DESIGN §13). |
+| Body size | 32 KB |

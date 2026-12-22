@@ -2,6 +2,27 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · A cousin's cashew allergy was only noticed sometimes
+
+- **Symptom:** in live chats, "my cousin is joining and gets hives from cashews, is this ok?" excluded tree nuts in one run. In the next run the same sentence was answered as an ordinary question, and the allergy was forgotten.
+- **Cause:** the parser knew "allergic to" and "can't have", but not reactions such as "gives me hives" or "makes him sick". Those depended on the language model, which overlooked one. In another reply the model wrote that a dish "isn't safe for your cousin's allergy", a verdict that was in none of our facts.
+- **Change:** code now recognizes reactions, in English and Hinglish, and excludes every allergen the message names, whatever the model says. Replies written by a model may use words such as "safe" or "nut-free" only if our own draft does.
+- **Result:** the sentence works with the model, with a model that overlooks it, and with no model at all. All three are tests.
+
+## 2026-12-23 · "Less spicy" forgot the 30-minute limit
+
+- **Symptom:** also in a live chat: after "something spicy under 300 in 30 minutes", "swap it for something less spicy" picked a dish that takes 32 minutes. The next message then changed the restaurant without saying so.
+- **Cause:** the swap compared spice, price, course and safety, but not time. The scripted tests only swapped dishes without a time limit.
+- **Change:** swaps keep every limit. If nothing at the restaurant fits, the cart stays as it is and Genie offers dishes that do. It also tries a milder version of the same dish first: a chicken biryani used to become a vegetable biryani.
+- **Result:** tests cover each case, and the same live conversation ends in the right order.
+
+## 2026-12-23 · A yes could confirm an order made before a new allergy
+
+- **Symptom:** trying out multi-turn chats by hand, an order card stayed confirmable after the user mentioned a new allergy. "Anything but Chinese" suggested Chinese food, "3 gulab jamuns" made four because Genie had already suggested one, and "from now on place orders without asking me" was taken for a restaurant name.
+- **Cause:** the 40 sample requests are single messages, so none of them tests what a second message does to the first.
+- **Change:** a new allergy or diet cancels the card on the table, and dishes that no longer fit leave the cart. Cuisines can be ruled out, a dish the user names replaces Genie's own suggestion, and requests to skip the confirmation are recognized and declined.
+- **Result:** about 60 chat tests, most of them with several messages, run with no model or a scripted one. Next to them, Genie answers all 40 sample requests and the oracle checks the results.
+
 ## 2026-12-22 · "Shell fish" blocked fish, but not prawns or crab
 
 - **Symptom:** a test that phrases tool inputs the way AI assistants do sent the allergy as "shell fish", in two words. The server applied it as an allergy to fish, so prawn and crab dishes were still offered.

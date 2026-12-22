@@ -165,7 +165,8 @@ sequenceDiagram
   A->>M: preview_order(max_total_inr 300, max_eta_minutes 30)
   M->>C: price + all checks + issue confirmation
   C-->>A: cnf_..., total 120.60, expires in 300 s, checks all pass
-  A->>L: narrate the proposal from tool facts (gpt-oss-120b, streamed)
+  A->>L: phrase the proposal from tool facts (gpt-oss-120b)
+  A->>A: check it: same numbers, safety notes kept, else use the template
   A-->>W: streamed reply + tool trace + preview card + safety receipt
   U->>W: yes
   W->>A: POST /api/chat
@@ -287,9 +288,9 @@ flowchart LR
 | Limits that shape the design | 300 s per request, streaming included. 4.5 MB request body. Cron at most once a day. No state or timers can be relied on between requests. |
 | DB | **Neon** free plan through the Vercel Marketplace, in Singapore, with the function pinned to `sin1` next to it (Neon has no Mumbai region). The app uses the pooled URL; migrations and seed use the direct URL. |
 | Migrations and seed | Run in the production build only (never from a preview deployment). Both are safe to repeat. |
-| Rate limits and Groq budget | Counted in Postgres (`rate_limits`), because memory is per instance. |
+| Rate limits and Groq budget | Kept in Postgres (`rate_limits`, `llm_quota`), because memory is per instance. |
 | Genie → MCP | An HTTP call to the deployment's own production URL, taken from configuration (`PUBLIC_BASE_URL`), **never** from the request's `Host` header, because the call carries a user's agent token. |
-| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_REQUESTS_PER_MINUTE`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
 | Health | `/healthz` (function alive, **no database query**), `/readyz` (DB reachable, dataset loaded by this version of the enrichment). |
 | Cold starts | The function and the database both sleep when idle (Neon after 5 minutes). An external monitor pings `/healthz` often and `/readyz` with an MCP `tools/list` canary **only hourly**: waking the database every few minutes would use up the free plan's 100 compute-hours before the month ends. |
 
@@ -325,7 +326,7 @@ twiggy-genie/
 | MCP | **`@modelcontextprotocol/sdk` 1.32.x**, input **and output** schemas from one shared contract, stateless Streamable HTTP | Vercel `mcp-handler`, FastMCP (Python) | Official SDK (required). Stateless mode survives restarts and needs no sticky sessions. |
 | DB | **PostgreSQL 16+** | MongoDB, SQLite | Relational ownership, FK + CHECK constraints, row locks for the confirmation protocol, `pg_trgm` for fuzzy names. |
 | ORM | **Drizzle** | Prisma, Kysely | SQL-shaped, `FOR UPDATE` support, CHECK and partial indexes in schema, light runtime. |
-| Agent | **Vercel AI SDK v7** (`ai`, `@ai-sdk/groq` 4.x, `@ai-sdk/mcp`) + hand-written orchestrator | LangGraph.js, OpenAI Agents SDK, Mastra | Best streaming UI story (tool-call parts render natively = "visible tool calls"), first-party Groq provider, `activeTools`/`prepareStep` for per-step tool gating. The orchestrator (~500 lines) is easier to explain and test than a graph framework. |
+| Agent | **Vercel AI SDK v7** (`ai`, `@ai-sdk/groq` 4.x) and the MCP SDK's client + hand-written orchestrator | LangGraph.js, OpenAI Agents SDK, Mastra | Best streaming UI story (tool-call parts render natively = "visible tool calls"), first-party Groq provider, `activeTools`/`prepareStep` for per-step tool gating. The orchestrator (~500 lines) is easier to explain and test than a graph framework. |
 | LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), each falling back to the other, then `qwen/qwen3.8-27b` (preview), then templates | `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` (not available to our account) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
 | Web | **React 19 + Vite 8 SPA, Tailwind 4, shadcn/ui, `@ai-sdk/react`** | Next.js 16 | The app is behind login, so SSR buys nothing. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
 | Realtime | **SSE** | WebSocket, polling | One-directional server→client fits order and cart events. Works through every proxy, auto-reconnects. |

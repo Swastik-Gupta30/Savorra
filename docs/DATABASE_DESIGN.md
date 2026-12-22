@@ -281,16 +281,18 @@ CREATE TABLE conversations (
   user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title          text,
   state          jsonb NOT NULL DEFAULT '{}',   -- AGENT_DESIGN §3 (constraint ledger, confirmation stage, last options)
-  state_version  integer NOT NULL DEFAULT 0,    -- optimistic concurrency: one turn at a time
+  state_version  integer NOT NULL DEFAULT 0,    -- goes up with every turn, so a late one can't overwrite a newer one
+  busy_until     timestamptz,                   -- a turn is running; lapses after 90 s in case it died
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX conversations_by_user ON conversations(user_id, updated_at DESC);
 CREATE TABLE messages (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id  uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   role             text NOT NULL CHECK (role IN ('user','assistant','event')),
   parts            jsonb NOT NULL,              -- AI SDK UIMessage parts incl. tool + data parts
-  usage            jsonb,                       -- [{role, model, input_tokens, cached_tokens, output_tokens, latency_ms, retries, fallback}] per LLM call; [] for template-only turns
+  usage            jsonb,                       -- [{role, model, input_tokens, cached_tokens, output_tokens, latency_ms, fallback, error}] per LLM call; [] for template-only turns
   created_at       timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX messages_by_conversation ON messages(conversation_id, created_at);
@@ -315,8 +317,7 @@ CREATE TABLE guardrail_events (
   id       bigserial PRIMARY KEY,
   user_id  uuid REFERENCES users(id) ON DELETE CASCADE,
   kind     text NOT NULL,     -- ALLERGEN_BLOCK | DIET_BLOCK | CLOSED_BLOCK | BUDGET_BLOCK | ETA_BLOCK |
-                              -- CONFIRMATION_REJECTED | ACK_REQUIRED | INJECTION_SANITIZED | RATE_LIMITED |
-                              -- LLM_DEGRADED (Groq quota or outage → template / lexicon-only mode)
+                              -- CONFIRMATION_REJECTED | ACK_REQUIRED | INJECTION_SANITIZED | RATE_LIMITED
   subject  text,              -- dish / restaurant / preview id
   details  jsonb NOT NULL DEFAULT '{}',
   at       timestamptz NOT NULL DEFAULT now()
@@ -325,10 +326,19 @@ CREATE INDEX guardrail_events_user_at ON guardrail_events(user_id, at DESC);
 
 -- Function instances don't share memory, so limits are counted here.
 CREATE TABLE rate_limits (
-  key           text NOT NULL,            -- e.g. 'user:<id>', 'login:<ip hash>', 'groq:<model>'
+  key           text NOT NULL,            -- e.g. 'user:<id>', 'login:<ip hash>', 'llm:<model>'
   window_start  timestamptz NOT NULL,
   count         integer NOT NULL,
   PRIMARY KEY (key, window_start)
+);
+
+-- What Groq's response headers last said about each model (AGENT_DESIGN §13.2).
+CREATE TABLE llm_quota (
+  model          text PRIMARY KEY,
+  requests_left  integer,                 -- today
+  tokens_left    integer,                 -- this minute
+  blocked_until  timestamptz,             -- from retry-after on a 429
+  updated_at     timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE dataset_meta (
