@@ -8,6 +8,7 @@ Real failures found by our tests and evals, and what changed because of them. Ne
 - **Cause:** the parser knew "allergic to" and "can't have", but not reactions such as "gives me hives" or "makes him sick". Those depended on the language model, which overlooked one. In another reply the model wrote that a dish "isn't safe for your cousin's allergy", a verdict that was in none of our facts.
 - **Change:** code now recognizes reactions, in English and Hinglish, and excludes every allergen the message names, whatever the model says. Replies written by a model may use words such as "safe" or "nut-free" only if our own draft does.
 - **Result:** the sentence works with the model, with a model that overlooks it, and with no model at all. All three are tests.
+- **Follow-up:** asked while only a list of choices was on the table, the question still went to the model, which guessed that the dishes "could be prepared with nuts" and called it "safest" to avoid them. Code now searches again without the allergen and says what it left out, "safest" counts as a safety claim, and refusals no longer drop Genie's allergy notes.
 
 ## 2026-12-23 · "Less spicy" forgot the 30-minute limit
 

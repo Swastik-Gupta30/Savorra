@@ -187,7 +187,7 @@ Fallbacks: gpt-oss-120b, then `qwen/qwen3.8-27b`. If all of them fail, the parse
 | 6 | A limit nobody could make out | **CLARIFY**: which foods to leave out | "I have an allergy" |
 | 7 | Track, cancel, show or empty the cart, past orders, my usual | **ANSWER** or **ACT** | "where's my order?" |
 | 8 | Picks an option, or edits the cart | **ACT**. With no such option, or nothing in the cart, **CLARIFY**. | "the second one", "make it two" (intents #11, #18, #25, #32, #39) |
-| 9 | An open question | **DELEGATE** to the LLM tool loop | "which is less oily, the dal or the paneer?" |
+| 9 | An open question | **DELEGATE** to the LLM tool loop. If it names an allergy, **ACT**: check the cart, or search again without that allergen. | "which is less oily, the dal or the paneer?", "is this ok? I'm allergic to nuts" |
 | 10 | Wants a change to the suggestion: milder, cheaper, something else | **ACT** | "something less spicy" |
 | 11 | Says anything about the food, or adds limits to an earlier request | **ACT**: search, add the best dish, show the order card | #1, #2, #7, #8, #9, #13 … |
 | 12 | Anything else | **CLARIFY** with options that are open and safe nearby | "something nice" (#4) |

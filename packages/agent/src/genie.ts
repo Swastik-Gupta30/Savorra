@@ -128,6 +128,7 @@ export function createGenie(
 
         const plan = action ? cardPlan(action) : decide(reading, state, state.ledger);
         noteRequests(t, plan);
+        const promised = [...t.notes];
         // A second yes counts only right after Genie asked for it.
         if (state.preview && plan.step !== 'place') state.preview.askedTwice = false;
         const outcome = await carryOut(t, plan, action);
@@ -137,6 +138,10 @@ export function createGenie(
           if (phrased) words = withNextStep(t, phrased, outcome);
           else degraded ||= !gateway.reached('narrate');
         }
+
+        // A refusal has its own words, but an allergy note or a "no" to a request still belongs in it.
+        if ((outcome.decision ?? plan.decision) === 'refuse')
+          words = [...promised.filter((note) => !outcome.say.includes(note)), words].join(' ');
 
         const { options = [], question = state.question, preview, order } = outcome;
         reply.data('policy', {
@@ -271,7 +276,15 @@ function noteRequests(t: Turn, plan: Plan): void {
         'Delivery sirf aapke saved address par hoti hai. Use Twiggy settings mein badal sakte hain.',
       ),
     );
-  const unlisted = parseAllergens(t.reading.avoid).customTerms;
+  const { allergens, customTerms: unlisted } = parseAllergens(t.reading.avoid);
+  if (ask === 'question' && plan.step === 'new' && allergens.length > 0)
+    t.notes.push(
+      say(
+        t,
+        `I left out everything that contains ${listed(allergens.map(readable), 'or')}.`,
+        `Jisme ${listed(allergens.map(readable), 'ya')} hai, woh sab hata diya.`,
+      ),
+    );
   if (unlisted.length > 0)
     t.notes.push(
       say(

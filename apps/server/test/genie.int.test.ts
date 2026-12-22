@@ -66,6 +66,25 @@ describe('changing an order in the chat', () => {
     expect(preview?.items[0]?.spice_level).toBeLessThan(3);
   });
 
+  it.concurrent('searches again when an allergy comes up while choosing', async () => {
+    const { say } = await app.genie({ ...veg, city: 'Hyderabad' });
+    const first = await say('paneer biryani under 200');
+    expect(first.preview).toBeUndefined();
+    const reply = await say('is this ok? my cousin gets hives from cashews');
+    expect(reply.tools).toContain('search_restaurants');
+    expect(reply.policy.decision).not.toBe('delegate');
+    expect(reply.text).toMatch(/tree nut/);
+    for (const call of reply.calls.filter((c) => c.toolName === 'search_restaurants'))
+      expect(call.input).toMatchObject({ exclude_allergens: ['tree_nut'] });
+  });
+
+  it.concurrent('keeps its allergy note when it has nothing to offer', async () => {
+    const { say } = await app.genie({ ...veg, city: 'Hyderabad' });
+    const reply = await say('paneer biryani under 200, I am allergic to kiwi');
+    expect(reply.policy.decision).toBe('refuse');
+    expect(reply.text).toContain("Menus here don't list kiwi");
+  });
+
   it.concurrent('says so when a new limit rules out its own suggestion', async () => {
     const { say } = await app.genie({ ...veg, allergens: ['peanut'] });
     const first = await say('something spicy under 500');

@@ -17,6 +17,8 @@ describe('checks on what a language model writes', () => {
     const verdict = 'Pani Puri is ₹1,120.60. The kitchen uses nuts, so it is not safe for you.';
     expect(problemWith(verdict, facts, mustSay)).toBe('"safe" is a safety claim of its own');
     expect(problemWith(verdict, facts, mustSay, 'Nothing here is **safe** for you.')).toBeNull();
+    const advice = 'Pani Puri is ₹1,120.60, but it is safest to avoid it.';
+    expect(problemWith(advice, facts, mustSay)).toBe('"safest" is a safety claim of its own');
     const promise = 'Pani Puri is nut-free and costs ₹1,120.60. Feel free to confirm.';
     expect(problemWith(promise, facts, mustSay)).toBe('"nut-free" is a safety claim of its own');
   });

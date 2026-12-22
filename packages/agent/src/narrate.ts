@@ -18,7 +18,7 @@ const CLAIMS_ORDERED =
 
 /** A verdict on safety. Only code may give one, because only code has checked. */
 const SAFETY_CLAIMS =
-  /\b(?:(?:un)?safe(?:ly|r|ty)?|suitable|risk\w*|harm\w+|danger\w*|[a-z]+-free)\b/g;
+  /\b(?:(?:un)?safe(?:ly|r|st|ty)?|suitable|risk\w*|harm\w+|danger\w*|[a-z]+-free)\b/g;
 
 const numbersIn = (text: string): number[] =>
   (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(',', '')));

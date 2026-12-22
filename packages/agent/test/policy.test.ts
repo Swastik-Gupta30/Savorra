@@ -27,6 +27,7 @@ const option = (n: number): Option => ({ n, label: `Dish ${n}`, say: `Dish ${n}`
 
 const fresh = {};
 const card = { preview, proposal: [pick] };
+const wanted = { ledger: { ...newState().ledger, tags: ['light'] } };
 const choosing = { options: [option(1), option(2)], question: { about: 'choice' as const } };
 
 /** What Genie does with a message, given what is on the table. */
@@ -68,6 +69,7 @@ describe('ask or act', () => {
     ['chinese instead', card, 'new'],
     ['which one is less oily?', card, 'delegate'],
     ['does it have nuts? I am allergic to nuts', card, 'limits'],
+    ['is this ok? I am allergic to nuts', wanted, 'new'], // searches again, without nuts
     ['cancel my order', card, 'ask_change'], // nothing was ordered yet
     ['deliver it to 221B Baker Street', card, 'address'],
 

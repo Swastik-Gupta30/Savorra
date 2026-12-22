@@ -100,9 +100,14 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
       ? plan('act', 'pick', 'You picked an option')
       : plan('clarify', 'ask_reference', 'There is no such option on the table');
   if (r.edits.length > 0) return plan('act', 'edit', 'You changed the cart');
-  // "Does it have nuts? I'm allergic": checking the order against the allergy answers that.
-  if (r.ask === 'question' && r.avoid.length > 0 && state.proposal.length > 0)
-    return plan('act', 'limits', 'You mentioned an allergy');
+  // "Is this ok? My cousin can't have nuts": code checks the order, or searches again without nuts.
+  // A model would only guess.
+  if (
+    r.ask === 'question' &&
+    r.avoid.length > 0 &&
+    (state.proposal.length > 0 || hasAnchor(ledger))
+  )
+    return plan('act', state.proposal.length > 0 ? 'limits' : 'new', 'You mentioned an allergy');
   if (r.ask === 'question') return plan('delegate', 'delegate', 'An open question needs reasoning');
   if (r.ask === 'browse') return plan('answer', 'browse', 'You asked what is available');
 
