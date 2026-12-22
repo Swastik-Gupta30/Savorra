@@ -21,11 +21,11 @@ Genie is Twiggy's own conversational ordering agent. It talks to the commerce co
 
 | Fact | Value | Design consequence |
 |---|---|---|
-| Production models we use | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `llama-3.3-70b-versatile` (131k context each) | Preview models (for example `qwen/qwen3.8-27b`) "may be discontinued at short notice", so they're never primary |
-| Published rate limits (worst case we design for) | gpt-oss-120b / gpt-oss-20b: **10 RPM, 100 RPD, 8K TPM, 200K TPD** | **Requests per day bind first**: about 100 LLM calls per model per day. The docs' table is ambiguous about Free vs Developer plan, so we treat these numbers as the floor and confirm the org's real limits in the Groq console on day 1. |
+| Production models we use | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` (131k context each) | Groq's docs also list `llama-3.3-70b-versatile`, but **our account can't use it** (404, Day 0 check). `qwen/qwen3.8-27b` works and has its own quota, but it's a preview model that "may be discontinued at short notice", so it's only ever the last model before templates. |
+| Rate limits | gpt-oss-120b / gpt-oss-20b: **10 RPM, 100 RPD, 8K TPM, 200K TPD** | **Requests per day bind first**: about 100 LLM calls per model per day. Confirmed on Day 0 from our account's response headers: 100 RPD and 8K TPM on each of the three chat models. The reset header (14m24s after one call) suggests the daily quota refills one request at a time rather than at midnight. RPM and TPD come from the docs. |
 | Scope of limits | Per organization **and per model** | Routing roles to different models multiplies headroom |
 | Prompt caching | gpt-oss models. **Cached tokens don't count toward rate limits.** The cache expires after 2 h idle. | Static prefix first (instructions, tool definitions), dynamic content last |
-| Structured outputs | Strict `json_schema` on gpt-oss-20b/120b. JSON-object mode only on llama models. **Can't be combined with streaming or tool use.** | Understanding = one non-streamed strict-schema call. Narration = streamed text. Tool loop = tools, no schema. |
+| Structured outputs | Strict `json_schema` on gpt-oss-20b/120b and qwen3.8-27b. **Can't be combined with streaming or tool use.** | Understanding = one non-streamed strict-schema call. Narration = streamed text. Tool loop = tools, no schema. |
 | Tool use | All models. No parallel tool calls on gpt-oss. | Sequential tool calls in the delegate loop |
 | Rate-limit signals | `x-ratelimit-remaining-requests` (per day), `x-ratelimit-remaining-tokens` (per minute), `retry-after` on 429 | The gateway reads these to route and pace. RPM is enforced client-side (§13). |
 
@@ -185,7 +185,7 @@ const TurnUnderstanding = z.object({
 }).strict();
 ```
 
-Fallbacks: gpt-oss-120b (also strict), then `llama-3.3-70b-versatile` in JSON-object mode with zod validation and one repair retry. If all of those fail, Genie runs **lexicon-only**: whatever the lexicon parsed is used, and anything it couldn't parse becomes a CLARIFY question.
+Fallbacks: gpt-oss-120b, then `qwen/qwen3.8-27b` (both also strict). If all of those fail, Genie runs **lexicon-only**: whatever the lexicon parsed is used, and anything it couldn't parse becomes a CLARIFY question.
 
 ### 5.3 Ledger merge rules
 
@@ -396,9 +396,9 @@ The AI SDK UI message stream carries:
 
 | Role | Primary | Fallback chain | Call shape | Budget per call |
 |---|---|---|---|---|
-| `understand` | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` → `llama-3.3-70b-versatile` (JSON-object mode + zod + 1 repair) → **lexicon-only** | non-streamed, strict JSON schema | ≤ 1.2k tokens in, ≤ 300 out |
-| `narrate` | `openai/gpt-oss-120b` | `llama-3.3-70b-versatile` → `openai/gpt-oss-20b` → **template** | streamed text | ≤ 2k in, ≤ 200 out |
-| `delegate` | `openai/gpt-oss-120b` | `llama-3.3-70b-versatile` → **planner options + "I can't answer that right now"** | tool calls, ≤ 4 steps | ≤ 3.5k in per step |
+| `understand` | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → **lexicon-only** | non-streamed, strict JSON schema | ≤ 1.2k tokens in, ≤ 300 out |
+| `narrate` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` → `qwen/qwen3.8-27b` → **template** | streamed text | ≤ 2k in, ≤ 200 out |
+| `delegate` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` → `qwen/qwen3.8-27b` → **planner options + "I can't answer that right now"** | tool calls, ≤ 4 steps | ≤ 3.5k in per step |
 
 Each model has its own quota, so `understand` and `narrate` draw from different buckets by default. Final picks per role come from the model comparison in EVALUATION_PLAN §9. Reasoning effort is set low for latency on gpt-oss models and tuned on evals.
 

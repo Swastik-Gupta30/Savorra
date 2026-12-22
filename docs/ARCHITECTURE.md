@@ -86,7 +86,7 @@ flowchart TB
   end
 
   db[("PostgreSQL 16+: pg_trgm, citext")]
-  llm["Groq API: gpt-oss-120b / gpt-oss-20b, fallback llama-3.3-70b"]
+  llm["Groq API: gpt-oss-120b / gpt-oss-20b, fallback qwen3.8-27b"]
 
   spa --> http
   http --> rest & mcpep & sse & static
@@ -135,7 +135,7 @@ apps/web          React SPA (imports schemas for types only)
 packages/evals    harness; imports agent + MCP client; reads ground truth through REST
 ```
 
-`eslint-plugin-boundaries` (or `dependency-cruiser`) fails CI if `packages/agent` imports `packages/db`/`packages/core`. That turns "Genie uses the same MCP tools" from a claim into a property you can check.
+ESLint's built-in `no-restricted-imports` (rules in `eslint.config.js`, proven by `tests/boundaries.test.ts`) fails CI if `packages/agent` imports `packages/db`/`packages/core`. That turns "Genie uses the same MCP tools" from a claim into a property you can check.
 
 ## 4. Key flows
 
@@ -287,7 +287,7 @@ flowchart LR
 | Runtime | One Docker image. `node dist/server.js` serves API, `/mcp`, SSE and the SPA. Same origin, so no CORS or cookie-domain issues for the UI. |
 | Host | **Railway** (always-on, Docker, managed Postgres, HTTPS domain). Alternatives: Fly.io (`min_machines_running=1`), Render paid. **Avoid scale-to-zero hosts**: hidden tests arrive at unknown times and a 30 s cold start can time out an MCP client. |
 | DB | Railway Postgres or Neon (pooled URL). Migrations run on deploy (`drizzle-kit migrate`) before the server starts. Seed is idempotent (upsert by dataset id). |
-| Config | 12-factor env vars: `DATABASE_URL`, `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `llama-3.3-70b-versatile`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Config | 12-factor env vars: `DATABASE_URL`, `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
 | Health | `/healthz` (process alive), `/readyz` (DB reachable + seed checksum matches). |
 | Uptime | External uptime monitor on `/readyz` + `/mcp` (tools/list with a canary token) from submission until results. |
 
@@ -322,7 +322,7 @@ twiggy-genie/
 | DB | **PostgreSQL 16+** | MongoDB, SQLite | Relational ownership, FK + CHECK constraints, row locks for the confirmation protocol, `pg_trgm` for fuzzy names. |
 | ORM | **Drizzle** | Prisma, Kysely | SQL-shaped, `FOR UPDATE` support, CHECK and partial indexes in schema, light runtime. |
 | Agent | **Vercel AI SDK v7** (`ai`, `@ai-sdk/groq` 4.x, `@ai-sdk/mcp`) + hand-written orchestrator | LangGraph.js, OpenAI Agents SDK, Mastra | Best streaming UI story (tool-call parts render natively = "visible tool calls"), first-party Groq provider, `activeTools`/`prepareStep` for per-step tool gating. The orchestrator (~500 lines) is easier to explain and test than a graph framework. |
-| LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), `llama-3.3-70b-versatile` as fallback | `qwen/qwen3.8-27b` (preview, can be withdrawn at short notice), `llama-3.1-8b-instant` (JSON-object mode only, weaker schema adherence) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
+| LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), each falling back to the other, then `qwen/qwen3.8-27b` (preview), then templates | `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` (not available to our account) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
 | Web | **React 19 + Vite 8 SPA, Tailwind 4, shadcn/ui, `@ai-sdk/react`** | Next.js 16 | The app is behind login, so SSR buys nothing. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
 | Realtime | **SSE** | WebSocket, polling | One-directional server→client fits order and cart events. Works through every proxy, auto-reconnects. |
 | Auth | argon2id + opaque tokens (hash at rest) | JWT | Revocable instantly, no key management, one indexed lookup per request. |

@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: planning complete, **awaiting approval before implementation**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Day 0 scaffold done**, Day 1 next. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -143,5 +143,5 @@ Cut in this order: weather → group orders → voice → delegate loop (planner
 1. **Deadline**: how many working days until submission? The plan assumes about 7 plus a buffer.
 2. **Team**: solo or with teammates? The plan assumes solo. With two people, the web app (D5) and the eval harness (D6) run in parallel after D4.
 3. **Hosting**: is an always-on paid host (for example Railway's hobby plan) acceptable? Free tiers that sleep risk timing out hidden tests.
-4. **Groq account**: what does your console's limits page show for `openai/gpt-oss-120b` and `openai/gpt-oss-20b`? Higher-than-worst-case limits let us relax pacing and the reserve.
+4. ~~**Groq account**~~: answered on Day 0. The limits are the worst case we designed for, and `llama-3.3-70b-versatile` isn't available (AGENT_DESIGN §2.1).
 5. **Demo machine**: is Claude Desktop available for the "order from any assistant" segment?

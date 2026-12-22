@@ -214,11 +214,11 @@ For each scenario:
 
 | Role | Candidates | Dataset | Measured |
 |---|---|---|---|
-| `understand` | `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `llama-3.3-70b-versatile` (JSON-object mode) | 60 labeled utterances the lexicon doesn't fully cover (EN + Hinglish), incl. all 40 intent texts | Slot accuracy, **safety-slot recall (must be 100%)**, schema-valid rate, latency, tokens |
-| `narrate` | `openai/gpt-oss-120b`, `llama-3.3-70b-versatile`, `openai/gpt-oss-20b` | 30 FACTS fixtures + the 40 intents end to end | Post-check pass rate (numbers match FACTS), length, latency, tokens, plus a spot-check of 10 replies for tone |
-| `delegate` | `openai/gpt-oss-120b`, `llama-3.3-70b-versatile` | 8 open-ended scenarios | Task success, steps, tool-call accuracy |
+| `understand` | `openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` | 60 labeled utterances the lexicon doesn't fully cover (EN + Hinglish), incl. all 40 intent texts | Slot accuracy, **safety-slot recall (must be 100%)**, schema-valid rate, latency, tokens |
+| `narrate` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | 30 FACTS fixtures + the 40 intents end to end | Post-check pass rate (numbers match FACTS), length, latency, tokens, plus a spot-check of 10 replies for tone |
+| `delegate` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` | 8 open-ended scenarios | Task success, steps, tool-call accuracy |
 
-**Decision rule**: 100% safety-slot recall is mandatory. Then highest task success, then fewest requests and tokens (quota is the real "cost"), then latency. `qwen/qwen3.8-27b` is measured only as a curiosity, because preview models can be withdrawn at short notice. The comparison costs about 60 + 70 + 16 calls per candidate, so it runs over several days from cassettes, re-recording only what changed.
+**Decision rule**: 100% safety-slot recall is mandatory. Then highest task success, then fewest requests and tokens (quota is the real "cost"), then latency. `qwen/qwen3.8-27b` can only win the fallback slot, because preview models can be withdrawn at short notice. The comparison costs about 60 + 70 + 16 calls per candidate, so it runs over several days from cassettes, re-recording only what changed.
 
 ## 10. Reporting and the failure loop
 
