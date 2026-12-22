@@ -48,6 +48,8 @@ writeJson(`${output}/config.json`, {
     },
     { handle: 'filesystem' },
     { src: '^/assets/.*$', status: 404 },
+    // MCP clients look for sign-in settings here. A web page would confuse them.
+    { src: '^/\\.well-known/.*$', status: 404 },
     { src: '^/.*$', dest: '/index.html' }, // the web app does its own routing
   ],
 });

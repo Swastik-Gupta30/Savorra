@@ -30,6 +30,8 @@ export interface Criteria {
   nonVegOnly?: boolean;
   maxPricePaise?: number;
   maxTotalPaise?: number;
+  /** The profile's usual budget, when the user gave none. Dishes above it are listed last. */
+  usualBudgetPaise?: number;
   quantity: number;
   minRating?: number;
   maxEtaMinutes?: number;
@@ -333,6 +335,12 @@ export function findDishes(
     }
   }
   const order = byPreference(criteria.sort);
+  const { usualBudgetPaise } = criteria;
+  if (usualBudgetPaise !== undefined && criteria.sort === 'relevance') {
+    const above = (c: Candidate) => Number(c.totalPaise > usualBudgetPaise);
+    matches.sort((a, b) => above(a) - above(b) || order(a, b));
+    return { matches, blocked: blocked.sort(order), excluded };
+  }
   return { matches: matches.sort(order), blocked: blocked.sort(order), excluded };
 }
 

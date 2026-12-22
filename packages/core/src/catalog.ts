@@ -138,6 +138,8 @@ export function catalogService(deps: Deps) {
         names,
       );
       const { criteria, notes } = asked;
+      if (criteria.maxTotalPaise === undefined)
+        criteria.usualBudgetPaise = profile.defaultBudgetPaise ?? undefined;
       const restrictions = restrict(profile, {
         diets: [input.diet, ...asked.diets],
         allergens: [...(input.exclude_allergens ?? []), ...asked.allergens],
@@ -152,6 +154,14 @@ export function catalogService(deps: Deps) {
         if (notes.length === 0 && found.blocked.length === 0)
           notes.push('No restaurant that delivers here has this.');
       }
+
+      const { usualBudgetPaise = Infinity } = criteria;
+      const above = found.matches.filter((c) => c.totalPaise > usualBudgetPaise).length;
+      if (above > 0)
+        notes.push(
+          `${above === found.matches.length ? 'All' : above} of these cost more than the user's ` +
+            `usual budget of ${formatInr(usualBudgetPaise)} for a whole order.`,
+        );
 
       return {
         summary: [summarize(found, byRestaurant.size), ...notes].join(' '),

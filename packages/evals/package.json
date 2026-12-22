@@ -7,11 +7,17 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "mcp-tasks": "tsx src/mcp-tasks/cli.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@twiggy/agent": "workspace:*",
     "@twiggy/domain": "workspace:*",
-    "@twiggy/schemas": "workspace:*"
+    "@twiggy/schemas": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16"
   }
 }

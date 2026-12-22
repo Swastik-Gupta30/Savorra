@@ -4,6 +4,7 @@ import express, { type Express } from 'express';
 import { createApi } from './api';
 import type { ServerConfig } from './config';
 import { errorHandler, securityHeaders } from './http';
+import { createMcp } from './mcp';
 
 export interface AppDeps {
   db: Database;
@@ -31,6 +32,8 @@ export function createApp({ db, config, now = () => new Date() }: AppDeps): Expr
   // Any content type is read as JSON. Ignoring a body sent without the header would silently
   // drop what was in it, such as an allergy.
   app.use('/api', express.json({ limit: '32kb', type: () => true }), createApi(services, config));
+
+  app.use('/mcp', createMcp(services, config));
 
   app.use((req) => {
     throw new TwiggyError('NOT_FOUND', `There is nothing at ${req.method} ${req.path}.`);

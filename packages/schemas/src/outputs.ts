@@ -240,6 +240,8 @@ export const usualOut = z.object({
   orderable: z.boolean(),
 });
 
+export const myOrdersOut = orderListOut.extend({ summary: z.string(), usuals: z.array(usualOut) });
+
 export const addressOut = z.object({
   address_id: z.string(),
   label: z.string(),
@@ -255,6 +257,18 @@ export const profileOut = z.object({
   allergens: z.array(allergen),
   custom_allergen_terms: z.array(z.string()),
   default_budget_inr: inr.nullable(),
+});
+
+/** What an AI assistant sees: no name, email or street. */
+export const myProfileOut = profileOut.extend({
+  summary: z.string(),
+  addresses: z.array(deliverToOut.extend({ is_default: z.boolean() })),
+  rules: z.object({
+    budgets_include: z.array(z.string()),
+    second_confirmation_above_inr: inr,
+    confirmation_valid_seconds: z.number(),
+    cancellable_statuses: z.array(z.enum(ORDER_STATUSES)),
+  }),
 });
 
 export const accountOut = z.object({
@@ -292,6 +306,8 @@ export type PreviewOut = z.output<typeof previewOut>;
 export type OrderOut = z.output<typeof orderOut>;
 export type OrderListOut = z.output<typeof orderListOut>;
 export type UsualOut = z.output<typeof usualOut>;
+export type MyOrdersOut = z.output<typeof myOrdersOut>;
+export type MyProfileOut = z.output<typeof myProfileOut>;
 export type AddressOut = z.output<typeof addressOut>;
 export type ProfileOut = z.output<typeof profileOut>;
 export type AccountOut = z.output<typeof accountOut>;

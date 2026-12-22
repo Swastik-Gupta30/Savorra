@@ -15,6 +15,7 @@ const COOKIE = 'twg_session';
 /** Rate limits, counted in Postgres (docs/API_SPECIFICATION.md §6). */
 export const LIMITS = {
   user: { limit: 300, windowSeconds: 60 },
+  mcp: { limit: 120, windowSeconds: 60 },
   login: { limit: 10, windowSeconds: 60 },
   evalTokenPerIp: { limit: 60, windowSeconds: 60 },
   evalTokenPerDay: { limit: 2000, windowSeconds: 24 * 60 * 60 },
@@ -39,25 +40,34 @@ export const parse = <T extends z.ZodType>(schema: T, value: unknown): z.output<
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) return next(error);
+  const known = explain(error, res);
+  setErrorHeaders(known, res);
+  res.status(known.status).json({ error: errorBody(known), request_id: res.locals.requestId });
+};
+
+export const errorBody = ({ code, message, hint, details }: TwiggyError) => ({
+  code,
+  message,
+  hint: hint ?? null,
+  details,
+});
+
+export function setErrorHeaders(error: TwiggyError, res: Response): void {
+  const retryAfter = error.details.retry_after_seconds;
+  if (typeof retryAfter === 'number') res.set('Retry-After', String(retryAfter));
+  if (error.code === 'UNAUTHENTICATED') res.set('WWW-Authenticate', 'Bearer realm="twiggy"');
+}
+
+/** Turns anything that was thrown into an error the client may see, and logs our own bugs. */
+export function explain(error: unknown, res: Response): TwiggyError {
   const known = toTwiggyError(error);
   if (known.code === 'INTERNAL') {
     // A failed query's own message lists its parameters, which can be personal. Its cause doesn't.
     const cause = error instanceof Error ? (error.cause ?? error) : error;
     console.error(`[${res.locals.requestId}]`, cause);
   }
-  const retryAfter = known.details.retry_after_seconds;
-  if (typeof retryAfter === 'number') res.set('Retry-After', String(retryAfter));
-  if (known.code === 'UNAUTHENTICATED') res.set('WWW-Authenticate', 'Bearer realm="twiggy"');
-  res.status(known.status).json({
-    error: {
-      code: known.code,
-      message: known.message,
-      hint: known.hint ?? null,
-      details: known.details,
-    },
-    request_id: res.locals.requestId,
-  });
-};
+  return known;
+}
 
 function toTwiggyError(error: unknown): TwiggyError {
   if (error instanceof TwiggyError) return error;
@@ -103,16 +113,20 @@ export function createAuth(services: Services, config: ServerConfig) {
     return createHash('sha256').update(ip).digest('base64url').slice(0, 22);
   }
 
-  const authenticate: RequestHandler = async (req, res, next) => {
-    const header = req.get('authorization');
-    const bearer = header === undefined ? undefined : (/^Bearer +(\S+)$/i.exec(header)?.[1] ?? '');
-    const token = bearer ?? readCookie(req);
+  /** A session belongs in the browser's cookie, and every other token in the header. */
+  async function contextOf(token: string | undefined, isSession: boolean): Promise<AuthContext> {
     const ctx = token ? await services.accounts.authenticate(token) : null;
-    // A session belongs in the browser's cookie, and every other token in the header.
-    const inRightPlace = (ctx?.kind === 'session') === (bearer === undefined);
-    if (!ctx || !inRightPlace)
+    if (!ctx || (ctx.kind === 'session') !== isSession)
       throw new TwiggyError('UNAUTHENTICATED', 'A valid token or session is required.');
-    if (bearer === undefined) assertSameOrigin(req);
+    return ctx;
+  }
+  const fromHeader = (req: Request) =>
+    contextOf(/^Bearer +(\S+)$/i.exec(req.get('authorization') ?? '')?.[1], false);
+
+  const authenticate: RequestHandler = async (req, res, next) => {
+    const useCookie = req.get('authorization') === undefined;
+    const ctx = await (useCookie ? contextOf(readCookie(req), true) : fromHeader(req));
+    if (useCookie) assertSameOrigin(req);
     await limit(res, `user:${ctx.userId}`, LIMITS.user);
     res.locals.ctx = ctx;
     next();
@@ -121,6 +135,8 @@ export function createAuth(services: Services, config: ServerConfig) {
   return {
     limit,
     clientKey,
+    /** For AI clients: cookies are never looked at. */
+    fromHeader,
     /** Wraps a handler that needs a signed-in user. What it returns is sent as JSON. */
     user: (
       handler: (ctx: AuthContext, req: Request, res: Response) => Promise<unknown>,

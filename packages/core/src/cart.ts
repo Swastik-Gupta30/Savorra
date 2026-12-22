@@ -181,6 +181,12 @@ export function cartService(deps: Deps) {
             dish,
             restrict(profile, { diets: [input.diet], allergens: input.exclude_allergens }),
           );
+          if (input.restaurant_id && input.restaurant_id !== dish.restaurantId)
+            throw new TwiggyError(
+              'VALIDATION_ERROR',
+              `${dish.id} is from ${dish.restaurantId}, not ${input.restaurant_id}. Use a dish_id from that restaurant's menu.`,
+              { issues: [{ path: 'restaurant_id', message: `Expected ${dish.restaurantId}` }] },
+            );
           const { restaurant } = await loadPlace(tx, dish.restaurantId);
           assertOrderable(deps, restaurant, await loadAddress(tx, ctx));
           if (!dish.isAvailable)

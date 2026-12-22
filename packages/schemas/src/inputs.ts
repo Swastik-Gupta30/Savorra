@@ -99,6 +99,7 @@ export const menuInput = z.object({
 
 export const addToCartInput = z.object({
   dish_id: dishId,
+  restaurant_id: restaurantId.optional().describe('Optional check that the dish is from there'),
   quantity: quantity.default(1),
   note: z.string().max(100).optional(),
   replace_cart: z

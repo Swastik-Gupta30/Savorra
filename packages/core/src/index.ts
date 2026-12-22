@@ -1,5 +1,6 @@
 // Commerce services. REST and MCP are thin adapters over these.
 import { accountService } from './accounts';
+import { recordToolCall, type ToolCall } from './audit';
 import { cartService } from './cart';
 import { catalogService } from './catalog';
 import { checkoutService } from './checkout';
@@ -21,6 +22,7 @@ export function createServices(deps: Deps) {
     checkout: checkoutService(deps),
     orders: orderService(deps),
     guardrailEvents: (ctx: AuthContext, limit: number) => listGuardrailEvents(deps, ctx, limit),
+    recordToolCall: (ctx: AuthContext, call: ToolCall) => recordToolCall(deps, ctx, call),
     countRequest: (key: string, limit: RateLimit) => countRequest(deps, key, limit),
   };
 }
