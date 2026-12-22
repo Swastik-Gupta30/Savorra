@@ -15,3 +15,5 @@ minimumReleaseAgeStrict: true
 # esbuild works without its install script.
 allowBuilds:
   esbuild: false
+
+saveExact: true

@@ -23,7 +23,7 @@ Measured on `twiggy_genie_v1` (JSON and CSV are identical, with 0 mismatches acr
 | Hidden allergens in "innocent" dishes | Paneer/Veg Dum Biryani → tree_nut; Lemon Rice → peanut; Rava Upma → gluten + tree_nut; Quinoa Salad → tree_nut; Chicken Kathi Roll → egg + gluten; Chocolate Brownie is `egg` (a diet trap for veg); **every Chinese dish contains soy** | These are the most likely hidden-test traps, and they're covered by the adversarial eval suite. |
 | Catalog gaps by city | Bengaluru: no Biryani, Healthy or Seafood. Mumbai: no Desserts or North Indian. Delhi: no Biryani or South Indian. Hyderabad: no Chinese, Desserts, North Indian or Street Food. Pune: no Biryani, Healthy or Seafood. Chennai: no Desserts or Street Food. | Sample intents #5, #15, #20, #29, #34 are **impossible as asked**. The agent must explain the gap and offer alternatives (EVALUATION_PLAN §3). |
 | Prices | ₹92–₹706. Street Food ₹92–204, Desserts ₹100–223, Healthy ₹218–483, Seafood ₹319–706 | Money is stored as integer paise. |
-| Geography | per-city spread: nearest restaurant 1.6–2.7 km and farthest 8.9–12.3 km (straight line) from the city centroid | Service radius 15 km of road distance covers the whole catalog from the default drop point. |
+| Geography | per-city spread: nearest restaurant 1.6–2.7 km and farthest 8.9–12.3 km (straight line) from the city centroid | Service radius 16 km of road distance covers the whole catalog from the default drop point. |
 
 ## 2. Entity-relationship diagram
 
@@ -354,7 +354,7 @@ CREATE TABLE dataset_meta (
 | Pune | Poona | 18.5116, 73.8745 |
 | Chennai | Madras | 13.0689, 80.2747 |
 
-Eval users (`POST /api/eval/token`) get a default address `"City centre"` at these coordinates. Every restaurant in the dataset is within 15 road-km of its city's point.
+Eval users (`POST /api/eval/token`) get a default address `"City centre"` at these coordinates. Every restaurant in the dataset is within 16 road-km of its city's point (the farthest is R036 at 15.9).
 
 ### 4.2 Diet compatibility (`@twiggy/domain/policy.ts`)
 

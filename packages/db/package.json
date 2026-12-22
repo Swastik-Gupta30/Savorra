@@ -4,12 +4,24 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate": "tsx --env-file-if-exists=../../.env src/cli.ts migrate",
+    "seed": "tsx --env-file-if-exists=../../.env src/cli.ts seed",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@twiggy/domain": "workspace:*"
+    "@twiggy/domain": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "tsx": "4.23.16"
   }
 }

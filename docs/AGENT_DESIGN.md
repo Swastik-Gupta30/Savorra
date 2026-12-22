@@ -141,7 +141,7 @@ A typical order (request, then "yes") costs **1–2 LLM calls**. At 100 requests
 
 ## 5. Understanding constraints
 
-### 5.1 Deterministic lexicon (`@twiggy/domain/lexicon.ts`, unit-tested with about 200 phrasings)
+### 5.1 Deterministic lexicon (`packages/domain/src/lexicon/`, unit-tested)
 
 | Slot | Patterns (EN + Hinglish), abbreviated | Result |
 |---|---|---|

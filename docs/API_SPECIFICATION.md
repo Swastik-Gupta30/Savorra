@@ -27,7 +27,7 @@ Implemented once in `packages/domain`, unit-tested, and referenced by REST, MCP 
 ### 2.1 Serviceability and distance
 
 - `straight_km = haversine(address, restaurant)` using R = 6371.0088 km. `road_km = round(1.3 × straight_km, 2)` (urban circuity factor).
-- **Serviceable** ⇔ `restaurant.city = address.city` **and** `road_km ≤ 15`. Otherwise `OUT_OF_SERVICE_AREA`.
+- **Serviceable** ⇔ `restaurant.city = address.city` **and** `road_km ≤ 16`. Otherwise `OUT_OF_SERVICE_AREA`.
 
 ### 2.2 Delivery ETA (README: *prep + distance-based travel*)
 
@@ -370,7 +370,7 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | `FORBIDDEN` | 403 | Scope missing (for example a profile write via bearer) | "Profile changes need the Twiggy app" |
 | `NOT_FOUND` | 404 | Unknown id **or another user's** | – |
 | `ADDRESS_REQUIRED` | 422 | No usable address | "Add an address in the Twiggy app" |
-| `OUT_OF_SERVICE_AREA` | 422 | Other city or > 15 road-km | "Search within the user's city" |
+| `OUT_OF_SERVICE_AREA` | 422 | Other city or > 16 road-km | "Search within the user's city" |
 | `RESTAURANT_CLOSED` | 422 | `is_open = false` (or schedule, if enforced) | "Pick an open restaurant; search uses open_only=true" |
 | `DISH_UNAVAILABLE` | 422 | Stocked out | – |
 | `DIET_CONFLICT` | 422 | Violates the diet | `details {diet, veg_type, jain_friendly}` |

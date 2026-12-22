@@ -1,2 +1,3 @@
-// Drizzle schema, migrations and the dataset seed.
-export {};
+export { connect, databaseUrl, runMigrations, type Database } from './client';
+export * from './schema';
+export { readDataset, seedCatalog } from './seed';

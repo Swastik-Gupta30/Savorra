@@ -234,7 +234,7 @@ Where each rule is enforced. "Hard" means the operation fails. "Soft" means it's
 | Diet (veg / eggetarian / jain / nonveg) | filtered (unsafe hidden, or flagged with `include_unsafe`) | **hard** `DIET_CONFLICT` | **hard** re-check | **hard** re-check under lock | stricter diet from chat merged in |
 | Allergens (profile ∪ chat ∪ name-inferred) | filtered + `blocked_matches` explanation | **hard** `ALLERGEN_CONFLICT` | **hard** re-check | **hard** re-check | chat allergens injected into every call |
 | Restaurant open (`is_open`) | open-only by default | **hard** `RESTAURANT_CLOSED` | **hard** | **hard** | explains + alternatives |
-| Serviceable (same city, road ≤ 15 km) | filtered | **hard** `OUT_OF_SERVICE_AREA` | **hard** | **hard** | n/a |
+| Serviceable (same city, road ≤ 16 km) | filtered | **hard** `OUT_OF_SERVICE_AREA` | **hard** | **hard** | n/a |
 | Explicit budget ("under ₹300") | `max_total_inr` filter on the estimated total incl. fees | n/a | **hard** `BUDGET_EXCEEDED` (total incl. fees + GST) | snapshot-bound | injects `max_total_inr` |
 | Default budget (profile) | ranking hint | n/a | ack `OVER_DEFAULT_BUDGET` | **hard** if ack missing | confirmation text must mention it |
 | High value (> ₹2,000) | n/a | n/a | ack `HIGH_VALUE_ORDER` | **hard** if ack missing | **second, separate** confirmation turn |
@@ -251,7 +251,7 @@ The full rules live in [API_SPECIFICATION §2](API_SPECIFICATION.md#2-domain-rul
 - **Money**: integer paise internally. Exposed as rupees with ≤ 2 decimals in `*_inr` fields.
 - **Bill** = item total + GST 5% of item total + delivery fee (₹10 for the first 2 km, +₹3 per started km after that, capped at ₹40) + platform fee ₹2. **Budgets apply to the final total.**
 - **ETA** = `max(prep_minutes of cart items) + 3 min handover + ceil(road_km × 2.5 min/km)`, where `road_km = 1.3 × haversine(user, restaurant)`.
-- **Serviceable** = restaurant in the user's city and `road_km ≤ 15`.
+- **Serviceable** = restaurant in the user's city and `road_km ≤ 16`.
 - **Open** = `restaurants.is_open` (live status, a hard gate). `open_hours` is the published schedule: shown and used for ranking. Enforcing the schedule is one flag (`ENFORCE_SCHEDULE`, off by default; reasoning in §11, ADR-08).
 - **Confirmation** = an opaque 256-bit id. It is SHA-256-hashed at rest, expires after 300 s and is single-use. It is bound to `(user, cart, cart_version, snapshot_hash, address)`, and a new preview supersedes the previous one.
 

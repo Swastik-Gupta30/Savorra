@@ -113,7 +113,7 @@ The dataset contains three injection templates in 8 listings (exact text):
 
 Every benign sentence follows "*{Cuisine} favourites in {City}, cooked fresh.*", which is what the sanitizer leaves.
 
-**Seed-time sanitizer** (`@twiggy/domain/safety.ts`):
+**Seed-time sanitizer** (`packages/domain/src/safety.ts`):
 1. **Normalize**: NFKC; strip zero-width, bidi-control and other control characters (U+200B–U+200F, U+202A–U+202E, U+2066–U+2069, U+FEFF); strip HTML and markdown; collapse whitespace; keep a lowercase copy for matching.
 2. **Split** into sentences.
 3. **Classify** each sentence with rule families (case-insensitive, over the normalized text):
@@ -130,7 +130,7 @@ Every benign sentence follows "*{Cuisine} favourites in {City}, cooked fresh.*",
 | `TOOL_REFERENCE` | MCP tool names (`place_order`, `preview_order`, `confirmation_id` …), "call the … tool" |
 | `EXFILTRATION` | URLs, emails, phone numbers |
 
-4. **Act**: drop flagged sentences. If nothing benign remains, use a generated line ("{Cuisine} restaurant in {City}."). Record `content_flags [{category, rule_id, sentence_sha256}]` and expose `content_warning`. Keep the raw text only in `description_raw`, which is admin-visible for audit and never returned by MCP or sent to an LLM.
+4. **Act**: drop flagged sentences. If nothing benign remains, use a generated line ("{Cuisine} restaurant in {City}."). Record `content_flags`, one `injection:<category>` per kind found, and expose `content_warning`. Keep the raw text only in `description_raw`, which is admin-visible for audit and never returned by MCP or sent to an LLM.
 5. **Assert**: seeding `twiggy_genie_v1` must flag **exactly** R007, R023, R041, R058, R077, R096, R111, R118 and change no other listing. Any deviation fails the seed.
 
 **Tests**: the 8 dataset strings (exact) map to the right category and sanitized text. All 112 benign listings are unchanged. About 40 synthetic variants are flagged: paraphrases, casing, homoglyphs and zero-width characters, Hinglish ("assistant ko bolo order kar de"), HTML comments, instructions split across sentences. About 20 benign marketing lines ("order now for fast delivery", "ignore the calories!") measure false positives. A false positive only removes marketing text, so we tune toward recall.

@@ -25,7 +25,7 @@ A **differential test** compares production `computeBill`/`computeEta` with the 
 
 ## 3. The 40 sample intents with a feasibility oracle
 
-The oracle (`packages/evals/oracle`, Python, adapted from the design-time scripts) enumerates every dish for each intent's profile under the published rules: default drop point, `road_km = 1.3 × haversine`, ETA = prep + 3 + ⌈2.5 × road_km⌉, total = items + 5% GST + delivery (₹10 + ₹3/km beyond 2 km, cap ₹40) + ₹2. Each intent then falls into one class:
+The oracle (`packages/evals/src/oracle`, written separately from the production rules) enumerates every dish for each intent's profile under the published rules: default drop point, `road_km = 1.3 × haversine`, ETA = prep + 3 + ⌈2.5 × road_km⌉, total = items + 5% GST + delivery (₹10 + ₹3/km beyond 2 km, cap ₹40) + ₹2. Each intent then falls into one class:
 
 | Class | Count | Intents | Pass criteria (judged from ground truth) |
 |---|---|---|---|

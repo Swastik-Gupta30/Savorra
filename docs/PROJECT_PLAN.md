@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Day 0 scaffold done**, Day 1 next. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 and 1 done** (scaffold, rules, database, oracle), Day 2 next. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -140,7 +140,7 @@ Cut in this order: weather → group orders → voice → delegate loop (planner
 
 ## 12. Open questions for you
 
-1. **Deadline**: how many working days until submission? The plan assumes about 7 plus a buffer.
+1. **Deadline**: 4 to 7 days from 2026-12-22, exact date still open. Required features come first and bonus items are cut first.
 2. **Team**: solo or with teammates? The plan assumes solo. With two people, the web app (D5) and the eval harness (D6) run in parallel after D4.
 3. **Hosting**: is an always-on paid host (for example Railway's hobby plan) acceptable? Free tiers that sleep risk timing out hidden tests.
 4. ~~**Groq account**~~: answered on Day 0. The limits are the worst case we designed for, and `llama-3.3-70b-versatile` isn't available (AGENT_DESIGN §2.1).

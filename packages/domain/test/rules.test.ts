@@ -41,10 +41,10 @@ describe('cities and distance', () => {
     expect(roadKm({ lat: 12, lng: 77 }, { lat: 12, lng: 77 })).toBe(0);
   });
 
-  it('serves the same city within 15 road km', () => {
+  it('serves the same city within 16 road km', () => {
     const pune = { city: 'Pune' };
-    expect(isServiceable(pune, pune, 15)).toBe(true);
-    expect(isServiceable(pune, pune, 15.01)).toBe(false);
+    expect(isServiceable(pune, pune, 16)).toBe(true);
+    expect(isServiceable(pune, pune, 16.01)).toBe(false);
     expect(isServiceable(pune, { city: 'Mumbai' }, 1)).toBe(false);
   });
 });

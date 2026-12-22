@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Only the Day 0 skeleton exists:** workspace, tooling, a server with `/healthz` and a placeholder web page. Most packages are empty. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed) and the oracle in `packages/evals`. The server only has `/healthz`, the web page is a placeholder, and `schemas`, `core` and `agent` are empty. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -32,12 +32,16 @@ This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food o
 | `pnpm dev` | API on :3000 and web app on :5173, both with reload |
 | `pnpm lint` / `pnpm typecheck` / `pnpm build` | Checks and build for every package |
 | `pnpm format` / `pnpm format:check` | Prettier (skips `docs/`, `data/` and this file) |
-| `pnpm test` | All tests, once |
+| `pnpm db:seed` | Migrate, then load the dataset (safe to repeat) |
+| `pnpm db:generate --name <change>` | Create a migration after editing `packages/db/src/schema.ts` |
+| `pnpm test` | All tests, once. Needs Postgres running |
+| `pnpm test:unit` | Only the tests that don't need Postgres |
+| `pnpm test:coverage` | All tests, and `packages/domain` must stay at 100% |
 | `pnpm vitest run packages/db/test/dataset.test.ts -t "row counts"` | One test file, one test by name |
 
-CI runs `format:check`, `lint`, `typecheck`, `test`, `build` and a secret scan.
+CI runs `format:check`, `lint`, `typecheck`, `test:coverage`, `build` and a secret scan.
 
-Planned names from the docs, not built yet: `pnpm db:seed`, `pnpm eval`, `pnpm eval:report` (rewrites the README block between the `EVAL:START` and `EVAL:END` markers).
+Planned names from the docs, not built yet: `pnpm eval`, `pnpm eval:report` (rewrites the README block between the `EVAL:START` and `EVAL:END` markers).
 
 ## Tooling notes
 
@@ -61,6 +65,11 @@ Decisions that span packages:
 - **The eval oracle must not import production code**, so a pricing bug can't grade itself.
 
 ## Domain rules that are easy to get wrong
+
+- After changing enrichment or the injection cleaner, bump `ENRICHMENT_VERSION` in `packages/domain/src/enrichment.ts`, or already-seeded databases keep the old values.
+- The request parser must list every word it didn't understand in `uncovered`. Never add a negation, contrast or safety word to its filler list.
+- Tests that need Postgres are named `*.int.test.ts` and use `createTestDatabase()` from `@twiggy/db/testing`, which gives each file its own database.
+- Record real failures found by tests or evals in `docs/EVAL_LOG.md`; the hackathon walkthrough asks for one.
 
 `docs/API_SPECIFICATION.md` §2 is the single source of truth for pricing, ETA, budgets and the order lifecycle. Its constants were tuned so the feasible sample intents stay feasible; don't change them without re-checking the intents.
 

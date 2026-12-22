@@ -15,7 +15,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:unit": "vitest run --project unit",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @twiggy/db generate",
+    "db:migrate": "pnpm --filter @twiggy/db migrate",
+    "db:seed": "pnpm --filter @twiggy/db seed"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

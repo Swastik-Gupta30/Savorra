@@ -3,7 +3,8 @@ import type { LatLng } from './types';
 const EARTH_RADIUS_KM = 6371.0088;
 /** Roads are longer than straight lines; 1.3 is a typical urban factor. */
 const ROAD_FACTOR = 1.3;
-export const SERVICE_RADIUS_KM = 15;
+/** The smallest round limit that covers every restaurant from its city's default drop point. */
+export const SERVICE_RADIUS_KM = 16;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 

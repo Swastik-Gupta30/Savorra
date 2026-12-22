@@ -2,7 +2,7 @@
 
 Order food from any AI assistant, safely. Twiggy is a food-ordering backend with an MCP server, so Claude, ChatGPT, Cursor or our own agent, **Genie**, can search, build a cart and order. Allergen, diet, budget and confirmation rules are enforced by the server, so they hold whichever assistant is ordering.
 
-> **Status: under construction.** The project skeleton is in place. Ordering, the MCP server and Genie are not built yet; see the [project plan](docs/PROJECT_PLAN.md).
+> **Status: under construction.** The business rules, request parser, database and dataset loading are in place. The ordering API, MCP server and Genie are not built yet; see the [project plan](docs/PROJECT_PLAN.md).
 
 ## Run it locally
 
@@ -12,6 +12,7 @@ Needs Node 22.13+, pnpm 12 and Docker.
 cp .env.example .env      # then add your Groq API key
 pnpm install
 docker compose up -d      # Postgres
+pnpm db:seed              # create the tables and load the dataset
 pnpm dev                  # API on :3000, web app on :5173
 ```
 
