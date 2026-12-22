@@ -71,10 +71,10 @@ flowchart LR
 
 | Threat | Example | Defense |
 |---|---|---|
-| **S**poofing | Stolen bearer token; forged session | 256-bit opaque tokens, SHA-256 at rest, revocable, short TTLs (agent 15 min). Session cookies httpOnly/Secure/SameSite=Lax. argon2id passwords. Uniform login errors + 10/min/IP. |
+| **S**poofing | Stolen bearer token; forged session | 256-bit opaque tokens, SHA-256 at rest, revocable, short TTLs (agent 15 min). Session cookies httpOnly/Secure/SameSite=Lax. scrypt passwords. Uniform login errors + 10/min/IP. |
 | **T**ampering | Cart changed between preview and place; price changed; replayed or modified confirmation | Confirmation bound to `cart_version` + `snapshot_hash` + address + profile fingerprint. Re-validated under row locks. Single-use with `UNIQUE(orders.preview_id)`. |
 | **R**epudiation | "I never ordered that" | `order_events`, `tool_calls` (redacted args, client name, token kind), preview → order linkage, the confirmation turn stored in `messages` |
-| **I**nformation disclosure | Reading another user's orders; tokens or confirmation ids in logs; PII sent to the LLM | Owner-scoped queries (`NOT_FOUND` for foreign ids). pino redaction of `Authorization`, cookies, tokens and confirmation ids. Prompt data minimization (§4.10). |
+| **I**nformation disclosure | Reading another user's orders; tokens or confirmation ids in logs; PII sent to the LLM | Owner-scoped queries (`NOT_FOUND` for foreign ids). Logs hold no headers, bodies or query parameters. Prompt data minimization (§4.10). |
 | **D**enial of service | Flooding `/mcp`; minting eval tokens; draining the Groq quota | Per-token/user/IP rate limits, body limits, eval-token caps, LLM quota guard with template fallback (§4.9) |
 | **E**levation of privilege | A bearer token edits allergens or addresses; a user hits admin endpoints | Scopes: bearer tokens can't write profile or addresses. Admin endpoints need an admin session (`ADMIN_EMAILS`). |
 
@@ -163,7 +163,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 
 | Control | Setting |
 |---|---|
-| Password hashing | argon2id, m = 19 MiB, t = 2, p = 1 (OWASP baseline), via `@node-rs/argon2` |
+| Password hashing | scrypt, N = 2^15, r = 8, p = 3 (an OWASP-recommended setting), from Node's own crypto module |
 | Login | Uniform error for unknown email or wrong password, 10/min/IP, session rotated at login |
 | Cookies | `twg_session`: httpOnly, Secure, SameSite=Lax. Mutating cookie requests must be JSON with a same-origin `Origin`. |
 | Bearer tokens | Prefix-typed (`tw_pat_`, `tw_eval_`, `tw_agent_`), so secret scanners can recognize them. 256-bit random, SHA-256 at rest, accepted only in the `Authorization` header (never in URLs). |
@@ -174,7 +174,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 ### 4.8 The open eval-token endpoint
 
 `POST /api/eval/token` must be unauthenticated (it's the graders' contract), so anyone can create users and tokens.
-- **Limits**: 30/min per IP and 2,000/day globally. Eval users are flagged `is_eval`, expire after 7 days and are purged nightly. An alert fires at 80% of the daily cap.
+- **Limits**: 60/min per IP and 2,000/day globally. Eval users are flagged `is_eval`, expire after 7 days, and are deleted by the first token request of a later day (there is no scheduled job).
 - **No privilege**: eval tokens have ordinary scopes. They can't reach admin endpoints or Genie, and MCP runs no LLM, so minting tokens costs us DB rows, not quota.
 - **Genie for the eval harness** goes through `POST /api/eval/session`, which requires the server-secret header `X-Eval-Harness-Key` (constant-time compare; the endpoint is disabled when the key is unset). Graders don't need it.
 
@@ -201,9 +201,9 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 | Chat text | Yes (`messages`) | Yes (understanding, narration) | The UI notes that chat text is processed by an AI provider |
 | Order history | Yes | Only "usual" item names when relevant | |
 
-- **Logs**: pino redaction of `authorization`, `cookie`, `set-cookie`, token-shaped strings and confirmation ids. No chat text in application logs.
+- **Logs**: only unexpected errors are logged, with the request id. Headers, bodies and query parameters are not, because a failed query's parameters can hold an email or a token hash (a test checks this). Client IPs are hashed in `rate_limits`, and those rows are deleted after 2 days. No chat text in application logs.
 - **Retention**: eval users purged after 7 days. Users can delete conversations. Audit rows keep redacted arguments only.
-- **Secrets**: `GROQ_API_KEY`, `COOKIE_SECRET`, `DATABASE_URL` and `EVAL_HARNESS_KEY` live only in platform env vars. The repo ships `.env.example`. CI runs gitleaks, and GitHub push protection is on (the repo is public).
+- **Secrets**: `GROQ_API_KEY`, `DATABASE_URL` and `EVAL_HARNESS_KEY` live only in platform env vars. The repo ships `.env.example`. CI runs gitleaks, and GitHub push protection is on (the repo is public).
 
 ## 5. Enforcement matrix with test ids
 
@@ -228,7 +228,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 | Allergen labels may be wrong or incomplete | Source data is restaurant-declared | Name inference (add-only), cross-contact warnings, explicit disclosure |
 | Novel injections evade the sanitizer | Pattern matching is incomplete by nature | The capability removal and server guarantees in §4.4 cap the impact at misleading text shown to a third-party agent |
 | Groq limits differ from the published table, or a model is deprecated | The docs' table was ambiguous (Free vs Developer). Groq's model lineup changes. | Limits read live from response headers, model chains, template mode, day-1 verification in the console |
-| Open eval endpoint used for DB growth | Required by the contract | Caps, nightly purge, monitoring |
+| Open eval endpoint used for DB growth | Required by the contract | Caps, daily cleanup, monitoring |
 | Chat text processed by a third party (Groq) | Inherent to using a hosted LLM | Minimization (§4.10), UI notice |
 | Serverless cold starts and free-plan quotas | Hackathon scope, free hosting | Stateless MCP, all state in Postgres, health checks, uptime monitor |
 
@@ -251,7 +251,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 - **Deploys**: Vercel builds every push to `main`, so a push is a release. Secrets live in Vercel's environment settings. Migrations run in the production build. Rollback = promote the previous deployment (migrations are additive).
 - **Monitoring**: guardrail events per hour, 4xx/5xx rates, `/mcp` latency, Groq 429 rate and remaining daily requests per model, eval-token mint rate. An uptime monitor on `/healthz`, with `/readyz` and an MCP `tools/list` canary hourly.
 - **Incident runbook**:
-  1. Token leak: bulk-revoke by kind, rotate `COOKIE_SECRET` to drop all sessions.
+  1. Token leak: bulk-revoke by kind in `auth_tokens` (sessions are rows too).
   2. `GROQ_API_KEY` leak: rotate it in the Groq console, update the env var, redeploy. Genie runs in template mode meanwhile.
   3. Eval-endpoint abuse: lower the daily cap via env, purge eval users.
   4. Injection bypass found: add the rule and its test, reseed (idempotent), and check `content_flags`.

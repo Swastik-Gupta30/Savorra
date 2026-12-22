@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed) and the oracle in `packages/evals`. The server only has `/healthz`, the web page is a placeholder, and `schemas`, `core` and `agent` are empty. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), the REST API in `apps/server`, and the oracle in `packages/evals`. There is no `/mcp` yet, the web page is a placeholder, and `agent` is empty. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -33,6 +33,7 @@ This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food o
 | `pnpm lint` / `pnpm typecheck` / `pnpm build` | Checks and build for every package |
 | `pnpm format` / `pnpm format:check` | Prettier (skips `docs/`, `data/` and this file) |
 | `pnpm db:seed` | Migrate, then load the dataset (safe to repeat) |
+| `pnpm build:vercel` | What Vercel runs: writes `.vercel/output` (and, in production only, migrates and seeds) |
 | `pnpm db:generate --name <change>` | Create a migration after editing `packages/db/src/schema.ts` |
 | `pnpm test` | All tests, once. Needs Postgres running |
 | `pnpm test:unit` | Only the tests that don't need Postgres |
@@ -47,6 +48,7 @@ Planned names from the docs, not built yet: `pnpm eval`, `pnpm eval:report` (rew
 
 - Workspace packages export TypeScript source, with no per-package build. `apps/server/build.mjs` bundles the server into `dist/server.js`.
 - Import other packages by name (`@twiggy/db`), statically. `allowedImports` in `eslint.config.js` lists who may import whom, and `tests/boundaries.test.ts` proves the rules fire.
+- `vercel.json` repeats the pnpm version from `package.json`; `tests/deployment.test.ts` fails if they drift.
 - Stay on TypeScript 6.0: `typescript-eslint` doesn't support 6.1 or later yet.
 - pnpm refuses very new releases (`minimumReleaseAgeStrict`). Pick a slightly older version rather than adding an exclusion.
 - Not every model in Groq's docs is available to this account (llama-3.3-70b isn't). `docs/AGENT_DESIGN.md` §2.1 has the confirmed models and limits.
@@ -63,6 +65,7 @@ Decisions that span packages:
 - **Serverless: no state in memory and no background timers.** The order simulator is applied when an order is read or cancelled, SSE polls Postgres, and rate limits and the Groq budget are database rows. Requests end within 300 s.
 - **Once Vercel is connected to GitHub, a push to `main` deploys to production.** Say so when asking to push.
 - **Two-phase checkout.** `preview_order` issues a single-use confirmation id bound to the user, cart version, snapshot hash, address and profile. `place_order` re-validates all of it in one transaction. In Genie, only the confirmation state machine calls `place_order`, never the LLM.
+- **Core services take `ctx: AuthContext` first** and filter every query on `ctx.userId`. Refusals are `TwiggyError` with a code from `packages/schemas/src/errors.ts`; wrap safety-relevant actions in `guarded()` so refusals reach the safety log. Use `deps.now()`, never `new Date()`.
 - **Lock order is `carts` → `order_previews` → `orders`** in every transaction. Every cart mutation bumps `version` and invalidates the active preview.
 - **The eval oracle must not import production code**, so a pricing bug can't grade itself.
 
@@ -70,7 +73,8 @@ Decisions that span packages:
 
 - After changing enrichment or the injection cleaner, bump `ENRICHMENT_VERSION` in `packages/domain/src/enrichment.ts`, or already-seeded databases keep the old values.
 - The request parser must list every word it didn't understand in `uncovered`. Never add a negation, contrast or safety word to its filler list.
-- Tests that need Postgres are named `*.int.test.ts` and use `createTestDatabase()` from `@twiggy/db/testing`, which gives each file its own database.
+- Tests that need Postgres are named `*.int.test.ts` and use `createTestDatabase()` from `@twiggy/db/testing`, which gives each file its own database. `packages/core/test/world.ts` and `apps/server/test/client.ts` build on it, with a clock the test controls.
+- `tests/sample-requests.int.test.ts` searches and orders all 40 sample requests and compares them with the oracle. Run it after touching search, pricing or the parser.
 - Record real failures found by tests or evals in `docs/EVAL_LOG.md`; the hackathon walkthrough asks for one.
 
 `docs/API_SPECIFICATION.md` §2 is the single source of truth for pricing, ETA, budgets and the order lifecycle. Its constants were tuned so the feasible sample intents stay feasible; don't change them without re-checking the intents.

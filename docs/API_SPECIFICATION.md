@@ -148,7 +148,7 @@ stateDiagram-v2
 | Method | Path | Response |
 |---|---|---|
 | GET | `/healthz` | `200 {"status":"ok"}` |
-| GET | `/readyz` | `200 {"db":"ok","dataset":"twiggy_genie_v1","restaurants":120,"dishes":3000,"seed_checksum_ok":true}`, or `503` |
+| GET | `/readyz` | `200 {"status":"ok","dataset":"twiggy_genie_v1","restaurants":120,"dishes":3000}`, or `503` |
 
 ### 4.2 Eval token (contract used by the graders' automated tests)
 
@@ -159,7 +159,7 @@ stateDiagram-v2
 { "diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500 }
 ```
 
-- `diet` accepts `veg | jain | eggetarian | nonveg` plus aliases (*vegetarian, non-veg, nonvegetarian, egg*). Missing means `nonveg`.
+- `diet` accepts `veg | jain | eggetarian | nonveg` plus aliases (*vegetarian, non-veg, nonvegetarian, egg*). `vegan` becomes `veg` plus dairy and egg as allergens. Missing means `nonveg`.
 - `allergens` is canonicalized via synonyms (*peanuts → peanut, nuts → peanut + tree_nut, milk → dairy, prawn → shellfish …*). Unknown terms become `custom_allergen_terms`.
 - `city` must be one of the 6 cities or their aliases (*Bangalore, Bombay, New Delhi, Madras, Poona, Secunderabad*). Anything else returns 400 with the supported list.
 - `budget` is optional and becomes the profile's **default budget** in rupees. Any positive amount is accepted: a tester may use a deliberately tiny one.
@@ -203,7 +203,7 @@ stateDiagram-v2
 
 | Query param | Type | Meaning |
 |---|---|---|
-| `q` | string ≤ 80 | Free text: dish ("paneer"), cuisine ("chinese"), course ("dessert") or restaurant name ("Spice House 7"). Fuzzy (trigram). |
+| `q` | string ≤ 200 | A dish ("paneer"), cuisine, course or restaurant name ("Spice House 7"), or a whole request ("spicy under ₹300 in 30 minutes, no peanuts"). The request parser reads limits, diet, allergies and quantity from it; the stricter of `q` and the other parameters wins, and `applied_filters` shows the result. Misspelled dish words are corrected. After a negation ("no dairy curry", "biryani not chicken"), leftover allergens and food words are excluded. "Non veg" leaves out vegetarian dishes. Words it didn't understand are listed in `notes`. If a request names only things nobody sells, nothing is returned rather than everything. |
 | `cuisine` | csv of 8 cuisines | Filter |
 | `course` | `main,breakfast,snack,side,dessert` | Filter |
 | `diet` | diet | Tighten-only |
@@ -234,7 +234,7 @@ stateDiagram-v2
   "name_matches": [],          // populated for restaurant-name queries (see below)
   "excluded_summary": {"out_of_area": 0, "closed": 50, "unavailable": 0, "not_matching": 0, "over_budget": 205,
                        "spice": 179, "over_eta": 63, "diet": 0, "allergen": 2},
-  "notes": []
+  "notes": []                  // also repeated in "summary", one line that says what was found
 }
 ```
 
@@ -244,11 +244,12 @@ stateDiagram-v2
 
 ```
 score = 0.35·text_match + 0.25·quality + 0.20·speed + 0.10·value + 0.10·spice_fit − 0.10·cross_contact
-text_match  = max(trigram(q, name), trigram(q, base_name), cuisine/course keyword hit ? 1 : 0)   (0.5 if no q)
+text_match  = max(trigram(dish words, name), trigram(dish words, base_name))   (1 if only a cuisine, course or tag was asked for, 0.5 if neither)
 quality     = clamp(0.7·(dish.rating−3)/2 + 0.3·(restaurant.rating−3)/2, 0, 1)
 speed       = 1 − clamp((dish_eta − 20)/40, 0, 1)
 value       = 1 − clamp(estimated_total / (max_total_inr ?? max_price_inr ?? 400), 0, 1)
-spice_fit   = 1 − |spice − target|/5   (0.5 if no spice preference)
+spice_fit   = 1 − |spice − middle of the asked range|/5   (0.5 if no spice preference)
+cross_contact = highest menu share (from 20%) of an allergen the user avoids, else 0
 tie-break: score desc, eta asc, price asc, dish_id asc
 ```
 
@@ -256,7 +257,7 @@ Restaurants are ordered by their best dish score.
 
 **Restaurant-name queries.** Names in this dataset share prefixes and differ only by number ("Spice House 64" vs "Spice House 94"), so fuzzy matching is **never** allowed to pick a restaurant on its own:
 - **Exact hit**: normalized equality (case, whitespace and punctuation ignored) with a restaurant in the user's city. If the user omitted the number ("Masala Kitchen"), it's a hit only when exactly one restaurant in the city has that base name. An exact hit is returned first with its top safe dishes.
-- **Otherwise** up to 3 candidates in the user's city populate `name_matches` with `exact: false`, ranked by (1) the **same trailing number** (dataset names end in the restaurant's number, so "Spice House 7" points at R007 Dosa Junction 7), (2) shared name words, (3) trigram ≥ 0.2. Closed candidates are flagged, and same-name restaurants in other cities appear as `orderable: false, reason: "other city"`. A `notes` line explains, e.g. *"No restaurant named 'Spice House 7' in Bengaluru. Closest: Dosa Junction 7, Spice Kitchen 79, Spice Junction 13 (closed)."* Agents ask instead of guessing.
+- **Otherwise** up to 3 candidates in the user's city populate `name_matches` with `exact: false`, ranked by (1) the **same trailing number** (dataset names end in the restaurant's number, so "Spice House 7" points at R007 Dosa Junction 7), (2) shared name words, (3) trigram ≥ 0.2. Closed candidates are flagged, and same-name restaurants in other cities appear as `orderable: false, reason: "other city"`. A `notes` line explains, e.g. *"No restaurant named 'Spice House 7' in Bengaluru. Closest: Dosa Junction 7 (R007), Spice Kitchen 79 (R079), Chaat House 49 (R049). Ask the user which one they mean."* Agents ask instead of guessing.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -331,7 +332,7 @@ Failures: `CART_EMPTY`, `BUDGET_EXCEEDED` (details `{total_inr, max_total_inr, o
 }
 ```
 
-Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIRMATION_EXPIRED`, `CONFIRMATION_STALE` (details: `reason ∈ {cart_changed, superseded, price_changed, item_unavailable, restaurant_closed, profile_changed}`), `CONFIRMATION_USED` (details: `order_code`), `ACK_REQUIRED` (details: missing acks + the exact total to restate to the user).
+Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIRMATION_EXPIRED`, `CONFIRMATION_STALE` (details: `reason ∈ {cart_changed, superseded, price_changed, item_unavailable, restaurant_closed, address_changed, profile_changed}`), `CONFIRMATION_USED` (details: `order_code`), `ACK_REQUIRED` (details: missing acks + the exact total to restate to the user).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -396,7 +397,7 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 |---|---|
 | `/mcp` per token | 120 requests/min, burst 30 |
 | REST per user | 300 requests/min |
-| `/api/auth/*` per IP | 10/min |
-| `/api/eval/token` per IP | 30/min, with a global cap of 2,000/day (eval users auto-expire after 7 days) |
+| `/api/auth/signup` and `/login` per IP | 10/min |
+| `/api/eval/token` per IP | 60/min, with a global cap of 2,000/day (eval users auto-expire after 7 days) |
 | `/api/chat` per user | 6 turns/min and `GENIE_DAILY_TURN_CAP` turns/day (default 60), so one account can't drain the shared Groq free-tier quota. `LLM_RESERVE_REQUESTS` holds part of each model's daily requests for the demo and eval accounts. When quota runs low, Genie switches to template replies instead of failing (AGENT_DESIGN §13). |
 | Body size | 32 KB (64 KB for `/api/chat`) |

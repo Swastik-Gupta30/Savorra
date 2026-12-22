@@ -260,7 +260,7 @@ stateDiagram-v2
 
 `snapshot` is a canonical JSON (sorted keys, integer paise) of:
 `{user_id, cart_id, cart_version, restaurant_id, address {id, lat, lng}, lines [{dish_id, quantity, unit_price_paise, veg_type, effective_allergens}], bill {…paise}, eta {…}, profile_fingerprint = sha256(diet, sorted allergens, custom terms, default budget), request_constraints {max_total, max_eta, extra allergens, diet}}`.
-`snapshot_hash = sha256(snapshot)`. At `place_order`, the server **rebuilds the snapshot from live data** and compares hashes. Any difference is `CONFIRMATION_STALE` with a diffed `reason` (`price_changed`, `item_unavailable`, `restaurant_closed`, `profile_changed`, `cart_changed`).
+`snapshot_hash = sha256(snapshot)`. At `place_order`, the server **rebuilds the snapshot from live data** and compares hashes. Any difference is `CONFIRMATION_STALE` with a diffed `reason` (`price_changed`, `item_unavailable`, `restaurant_closed`, `address_changed`, `profile_changed`, `cart_changed`).
 
 ### 6.3 Checks at `place_order`, in order
 
@@ -268,7 +268,7 @@ stateDiagram-v2
 |---|---|---|
 | 1 | A preview with `confirmation_hash = sha256(id)` **and** `user_id = caller` exists | `CONFIRMATION_INVALID` (identical for other users' ids) |
 | 2 | `status = active` | `consumed` → `CONFIRMATION_USED` (+ order code, so retries can recover); `superseded`/`invalidated` → `CONFIRMATION_STALE` |
-| 3 | `now() ≤ expires_at` | `CONFIRMATION_EXPIRED` (marks it expired) |
+| 3 | `now() ≤ expires_at` | `CONFIRMATION_EXPIRED` |
 | 4 | Cart still `active` and `cart.version = preview.cart_version` | `CONFIRMATION_STALE (cart_changed)` |
 | 5 | Recomputed `snapshot_hash` matches | `CONFIRMATION_STALE (reason)` |
 | 6 | Every safety check passes again (diet, allergens, open, serviceable, available) | the specific conflict code |

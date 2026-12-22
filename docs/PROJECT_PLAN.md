@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Days 0 and 1 done** (scaffold, rules, database, oracle), Day 2 next. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 to 2 done** (scaffold, rules, database, oracle, commerce core and REST API, Vercel build), Day 3 next. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -42,7 +42,7 @@
 
 | Area | Points | Earned by | Key docs |
 |---|---|---|---|
-| Auth and data model | 10 | argon2id + opaque hashed tokens, 4 token kinds, profile with diet/allergens/budget/address, ctx-scoped repositories, constraint-rich schema | DATABASE_DESIGN §3, §6 · SECURITY_MODEL §4.6–4.7 |
+| Auth and data model | 10 | scrypt + opaque hashed tokens, 4 token kinds, profile with diet/allergens/budget/address, ctx-scoped repositories, constraint-rich schema | DATABASE_DESIGN §3, §6 · SECURITY_MODEL §4.6–4.7 |
 | Commerce API | 15 | Filters (cuisine, veg/diet, price, **total**, rating, ETA, spice), ETA breakdown, bill with fees, simulator with real-time floors, closed gate, deterministic ranking | API_SPECIFICATION §2, §4 |
 | MCP server | 20 | Official SDK, stateless Streamable HTTP, 12 tools with output schemas and annotations, per-user auth, tamper-proof confirmation, forgiving inputs, client guides | MCP_DESIGN |
 | Agent quality | 20 | Ledger + policy + planner, multi-turn edits, one-question clarifications, preview card, second ask, Hinglish | AGENT_DESIGN |
@@ -51,19 +51,19 @@
 | Engineering | 10 | Monorepo with lint-enforced boundaries, tests at 6 layers, CI, Docker, docs, ADRs | ARCHITECTURE §10–12 |
 | Bonus | +30 max | Hinglish, voice, time-of-day suggestions (weather if time allows) | §3 |
 
-## 5. Milestones (7 working days + buffer; compresses or stretches with the deadline)
+## 5. Milestones (six left for six days from 2026-12-22, so there is no buffer)
 
 | Day | Milestone | Exit criteria |
 |---|---|---|
 | **D0** (½ day) | Scaffold | Public GitHub repo created; pnpm workspace; TS, ESLint (boundaries), Vitest; docker compose Postgres; CI skeleton; dataset vendored with a SHA-256 manifest; version spikes for MCP SDK, AI SDK and `@ai-sdk/groq` |
 | **D1** | Domain + data | `@twiggy/domain` (bill, ETA, diet, allergens, synonyms, sanitizer, lexicon v1) at 100% unit coverage; DDL + migrations; seed with enrichment and **assertions** (120/3,000/9 closed/12 overnight/8 flagged); oracle ported; differential test green |
 | **D2** | Commerce core + REST | Auth (signup/login/sessions/PATs/eval tokens), search (filters, ranking, name rule, `max_total_inr`), cart, checkout with the confirmation protocol, orders + simulator; integration suites for confirmation attacks and isolation green |
-| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an uptime monitor (a skeleton deploy comes first, on D2, to prove the setup); verified in Inspector, Claude Code and Claude Desktop |
+| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an uptime monitor (the setup files are ready since D2; the first import proves them); verified in Inspector, Claude Code and Claude Desktop |
 | **D4** | Genie core | Groq gateway (limiter, header tracking, fallbacks, templates), lexicon v2 + coverage, understanding call, ledger, policy engine, planner, confirmation state machine, narration with post-checks; `/api/chat` streaming |
 | **D5** | Web app | Chat with the visible trace (G1), live cart panel, preview card with the safety receipt, SSE tracking (G3), usuals (G2), settings (profile, addresses, PATs + snippets); Playwright smoke |
 | **D6** | Evals + fix loop | Harness, judges, cassettes, reports; first live run; fixes recorded in `EVAL_LOG.md`; README eval block; model comparison started |
 | **D7** | Bonus + polish | Voice (Whisper), Hinglish polish, time-of-day suggestions; delegate loop polish; docs final; backup video; walkthrough rehearsal |
-| Buffer | – | Absorbs slippage. Final live eval run T-24 h before submission. |
+| Buffer | – | None with this deadline: cut from §11 instead. Final live eval run T-24 h before submission. |
 
 ## 6. Work breakdown (estimates in ideal hours)
 
@@ -140,7 +140,7 @@ Cut in this order: weather → group orders → voice → delegate loop (planner
 
 ## 12. Open questions for you
 
-1. **Deadline**: 4 to 7 days from 2026-12-22, exact date still open. Required features come first and bonus items are cut first.
+1. ~~**Deadline**~~: answered on 2026-12-22. Sunday 2026-12-27, 11:59 PM. Required features come first and bonus items are cut first.
 2. **Team**: solo or with teammates? The plan assumes solo. With two people, the web app (D5) and the eval harness (D6) run in parallel after D4.
 3. ~~**Hosting**~~: answered on 2026-12-22. Vercel (ARCHITECTURE §9).
 4. ~~**Groq account**~~: answered on Day 0. The limits are the worst case we designed for, and `llama-3.3-70b-versatile` isn't available (AGENT_DESIGN §2.1).

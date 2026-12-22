@@ -2,6 +2,13 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-22 · Searching for "no dairy curry" offered curries with dairy
+
+- **Symptom:** the 40 sample requests and 1,056 random searches all matched the oracle, but trying 38 more phrasings by hand found that "no dairy curry" only added a note saying "no" and "dairy" were not understood. Dishes with dairy were still offered. "Non veg biryani" also listed paneer biryani first.
+- **Cause:** the request parser deliberately leaves "no dairy curry" unexplained, because "no egg fried rice" can mean two things. Genie would ask, but search is also used directly by other assistants, and it treated leftover words as harmless. "Non veg" was read only as the user's diet, never as the food they want.
+- **Change:** when a request contains a negation, search excludes every leftover allergen and food word, since leaving out too much is the safe mistake. "Non veg" now filters out vegetarian dishes, and "cheapest", "starter" and "chicken curry" work too.
+- **Result:** the new phrasings are tests, and another 962 random searches and 684 orders match the oracle.
+
 ## 2026-12-22 · "Allergic to nuts and chicken" was read as wanting chicken
 
 - **Symptom:** in a review before Day 2, "allergic to nuts and chicken" and "no egg, chicken or mutton" recorded the allergen, then ordered the other food. The message was reported as fully understood, so nothing downstream would have questioned it.

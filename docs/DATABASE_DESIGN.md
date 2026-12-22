@@ -77,7 +77,7 @@ CREATE TABLE cities (
 CREATE TABLE users (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email         citext UNIQUE,                  -- NULL for eval users
-  password_hash text,                           -- argon2id; NULL for eval users
+  password_hash text,                           -- scrypt$salt$key; NULL for eval users
   display_name  text NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 60),
   is_eval       boolean NOT NULL DEFAULT false,
   is_admin      boolean NOT NULL DEFAULT false,
@@ -323,9 +323,9 @@ CREATE TABLE guardrail_events (
 );
 CREATE INDEX guardrail_events_user_at ON guardrail_events(user_id, at DESC);
 
--- Added on Day 2. Function instances don't share memory, so limits are counted here.
+-- Function instances don't share memory, so limits are counted here.
 CREATE TABLE rate_limits (
-  key           text NOT NULL,            -- e.g. 'mcp:<token id>', 'auth:<ip hash>', 'groq:<model>'
+  key           text NOT NULL,            -- e.g. 'user:<id>', 'login:<ip hash>', 'groq:<model>'
   window_start  timestamptz NOT NULL,
   count         integer NOT NULL,
   PRIMARY KEY (key, window_start)
@@ -443,8 +443,8 @@ At seed time, `restaurants.allergen_exposure[a]` = (menu items containing `a`) �
 
 | Query | Shape | Index |
 |---|---|---|
-| City search | restaurants by `city`, `is_open`, then dishes by `restaurant_id` (≤ 20 restaurants, ≤ 500 dishes per city); filters and scoring in SQL with `effective_allergens && $excluded = false` | `restaurants_city_open`, `dishes_restaurant`, `dishes_effective_allergen` |
-| Name lookup ("Spice House 7") | `similarity(name, $q) > 0.3` within the city, ordered by similarity | `restaurants_name_trgm`, `dishes_name_trgm` |
+| City search | restaurants by `city`, `is_open`, then dishes by `restaurant_id` (≤ 20 restaurants, ≤ 500 dishes per city); filters and scoring in TypeScript (`packages/core/src/search.ts`), about 15 ms for a whole city | `restaurants_city_open`, `dishes_restaurant`, `dishes_effective_allergen` |
+| Name lookup ("Spice House 7") | all 120 names, compared in TypeScript with the same trigram formula as `pg_trgm` | – |
 | Active cart | `carts WHERE user_id = $u AND status = 'active'` | `carts_one_active_per_user` |
 | Place by confirmation | `order_previews WHERE confirmation_hash = $h` | unique on `confirmation_hash` |
 | Order history / usuals | `orders WHERE user_id = $u ORDER BY placed_at DESC LIMIT 20` + join items | `orders_user_recent` |
@@ -493,10 +493,13 @@ Isolation is READ COMMITTED with explicit row locks. The global **lock order is 
 
 | Data | Retention |
 |---|---|
-| Eval users (`is_eval`) and everything they own | deleted after `EVAL_TOKEN_TTL_DAYS` (default 7) by a daily job |
+| Eval users (`is_eval`) and everything they own | deleted after `EVAL_TOKEN_TTL_DAYS` (default 7) |
 | Non-consumed previews | deleted after 24 h |
 | `tool_calls`, `guardrail_events` | 30 days |
-| Agent tokens | expire after 15 min, purged daily |
+| Agent tokens and sessions | deleted a day after they expire or are revoked |
+| `rate_limits` | 2 days |
+
+There is no scheduled job: the first `POST /api/eval/token` of each day runs the cleanup (`deleteOldData`).
 
 ## 7. Conventions
 

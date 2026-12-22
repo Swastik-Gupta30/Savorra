@@ -58,7 +58,7 @@ flowchart TB
 
   subgraph server["twiggy-server (Node 22, Express 5)"]
     direction TB
-    http["HTTP layer: helmet, request-id, pino, rate limits, body limits"]
+    http["HTTP layer: security headers, request ids, rate limits, body limits"]
     rest["REST router /api/*"]
     mcpep["MCP endpoint /mcp (stateless Streamable HTTP)"]
     sse["SSE /api/stream and /api/orders/:id/events"]
@@ -108,7 +108,7 @@ flowchart TB
 | Component | Owns | Does **not** do |
 |---|---|---|
 | HTTP layer | TLS termination (platform), security headers, request ids, rate limits, body-size limits, CORS on `/mcp` | Business rules |
-| Auth module | Password hashing (argon2id), session cookies, opaque bearer tokens (hash-at-rest), token → `AuthContext {userId, tokenKind, scopes}` | Profile semantics |
+| Auth module | Password hashing (scrypt), session cookies, opaque bearer tokens (hash-at-rest), token → `AuthContext {userId, tokenKind, scopes}` | Profile semantics |
 | REST router | Human UI endpoints, eval-token contract, SSE | Re-implementing rules |
 | MCP endpoint | Tool registration, typed schemas, MCP result formatting, tool annotations, server instructions | Re-implementing rules |
 | CatalogService | Filtering, ranking, ETA per dish, fuzzy name search, "recommended" lists | Writing data |
@@ -283,14 +283,14 @@ flowchart LR
 
 | Concern | Choice |
 |---|---|
-| Host | **Vercel**, Hobby plan (user decision, 2026-12-22). One project: the SPA as static files and the Express app as one Node function, same origin, so no CORS or cookie-domain issues for the UI. Vercel doesn't document how it handles workspace packages that ship TypeScript source, so the server is bundled with esbuild (`apps/server/build.mjs`). An early deploy has to prove the whole setup, including the native argon2 module. |
+| Host | **Vercel**, Hobby plan (user decision, 2026-12-22). One project: the SPA as static files and the Express app as one Node function, same origin, so no CORS or cookie-domain issues for the UI. Vercel doesn't document how it handles workspace packages that ship TypeScript source, so the server is bundled with esbuild (`apps/server/build.mjs`) and `scripts/vercel-build.mjs` writes Vercel's [Build Output format](https://vercel.com/docs/build-output-api/v3) itself: the SPA as static files and one self-contained function. No native modules are needed. |
 | Limits that shape the design | 300 s per request, streaming included. 4.5 MB request body. Cron at most once a day. No state or timers can be relied on between requests. |
 | DB | **Neon** free plan through the Vercel Marketplace, in Singapore, with the function pinned to `sin1` next to it (Neon has no Mumbai region). The app uses the pooled URL; migrations and seed use the direct URL. |
 | Migrations and seed | Run in the production build only (never from a preview deployment). Both are safe to repeat. |
 | Rate limits and Groq budget | Counted in Postgres (`rate_limits`), because memory is per instance. |
 | Genie → MCP | An HTTP call to the deployment's own production URL, taken from configuration (`PUBLIC_BASE_URL`), **never** from the request's `Host` header, because the call carries a user's agent token. |
-| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
-| Health | `/healthz` (function alive, **no database query**), `/readyz` (DB reachable + seed checksum matches). |
+| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Health | `/healthz` (function alive, **no database query**), `/readyz` (DB reachable, dataset loaded by this version of the enrichment). |
 | Cold starts | The function and the database both sleep when idle (Neon after 5 minutes). An external monitor pings `/healthz` often and `/readyz` with an MCP `tools/list` canary **only hourly**: waking the database every few minutes would use up the free plan's 100 compute-hours before the month ends. |
 
 ## 10. Repository layout
@@ -309,6 +309,8 @@ twiggy-genie/
 │  └─ evals/             # harness, scenarios, judges, reporters
 ├─ data/twiggy_genie_v1/ # dataset as provided (+ SHA-256 manifest)
 ├─ docs/                 # these documents + EVAL_LOG.md
+├─ scripts/              # the Vercel build
+├─ tests/                # checks that span packages, such as the 40 sample requests
 ├─ docker-compose.yml
 ├─ vercel.json
 └─ .github/workflows/ci.yml
@@ -327,7 +329,7 @@ twiggy-genie/
 | LLM | **Groq free tier** (project constraint): `openai/gpt-oss-120b` for replies and the delegated tool loop, `openai/gpt-oss-20b` for structured turn understanding (strict JSON-schema mode), each falling back to the other, then `qwen/qwen3.8-27b` (preview), then templates | `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` (not available to our account) | The gpt-oss models support strict structured outputs and prompt caching, and **cached tokens don't count toward Groq rate limits**. Each model has its own quota, so splitting roles roughly doubles headroom. Final per-role picks come from eval runs (EVALUATION_PLAN §9). Model IDs and limits are re-checked on day 1. |
 | Web | **React 19 + Vite 8 SPA, Tailwind 4, shadcn/ui, `@ai-sdk/react`** | Next.js 16 | The app is behind login, so SSR buys nothing. Served by the API, it's same-origin: no CORS, simple httpOnly cookies, one deploy. |
 | Realtime | **SSE** | WebSocket, polling | One-directional server→client fits order and cart events. Works through every proxy, auto-reconnects. |
-| Auth | argon2id + opaque tokens (hash at rest) | JWT | Revocable instantly, no key management, one indexed lookup per request. |
+| Auth | scrypt (built into Node, so no native module to ship) + opaque tokens (hash at rest) | argon2id, JWT | Revocable instantly, no key management, one indexed lookup per request. |
 | Tests | Vitest, supertest, Postgres via docker compose / Testcontainers, MCP SDK client, Playwright smoke | Jest | Fast, ESM-native. |
 
 ## 12. Architecture decision records (summary)
