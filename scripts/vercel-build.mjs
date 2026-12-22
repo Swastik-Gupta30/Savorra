@@ -51,6 +51,19 @@ writeJson(`${output}/config.json`, {
     // MCP clients look for sign-in settings here. A web page would confuse them.
     { src: '^/\\.well-known/.*$', status: 404 },
     { src: '^/.*$', dest: '/index.html' }, // the web app does its own routing
+    // Only for files that exist, so a missing one is never remembered. Names in /assets change with
+    // their content; names in /food don't.
+    { handle: 'hit' },
+    {
+      src: '^/assets/.*$',
+      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+      continue: true,
+    },
+    {
+      src: '^/food/.*$',
+      headers: { 'Cache-Control': 'public, max-age=604800' },
+      continue: true,
+    },
   ],
 });
 
