@@ -33,7 +33,7 @@
 
 | Priority | Items |
 |---|---|
-| **Must** (contract + M1–M6) | `POST /api/eval/token`; MCP `/mcp` with the 8 contract tools, typed I/O schemas and per-user bearer auth; the confirmation protocol; commerce API (filters, ETA = prep + travel, lifecycle simulator, closed restaurants); auth and profiles with ownership; Genie (multi-turn, one clarifying question, preview + yes); guardrails in code (allergen, diet, > ₹2,000 re-ask, injection); eval script (≥ 25 intents, 5 metrics, README results); always-on deployment; public repo; README test-token instructions |
+| **Must** (contract + M1–M6) | `POST /api/eval/token`; MCP `/mcp` with the 8 contract tools, typed I/O schemas and per-user bearer auth; the confirmation protocol; commerce API (filters, ETA = prep + travel, lifecycle simulator, closed restaurants); auth and profiles with ownership; Genie (multi-turn, one clarifying question, preview + yes); guardrails in code (allergen, diet, > ₹2,000 re-ask, injection); eval script (≥ 25 intents, 5 metrics, README results); public deployment; public repo; README test-token instructions |
 | **Should** (G1–G3 + quality) | Streaming tool-call trace (G1), "your usual" memory (G2), SSE live tracking (G3); helper tools (`update_cart_item`, `clear_cart`, `get_profile`, `list_orders`); PAT settings page with client snippets; admin demo endpoints; replay cassettes in CI; hidden-style task simulator |
 | **Could** (bonus, up to +30) | **Hinglish** (lexicon + prompt, cheap) · **voice** via Groq Whisper (cheap, same key) · **time-of-day suggestions** (IST hour → breakfast/main/late-night restaurants, deterministic) · weather suggestions (Open-Meteo, keyless) · LLM generic agent nightly · eval dashboard page · MCP prompts/resources |
 | **Won't** (this round) | Real payments, multi-restaurant carts, group orders with multiple users, Postgres RLS, multi-instance scale-out, native apps |
@@ -58,7 +58,7 @@
 | **D0** (½ day) | Scaffold | Public GitHub repo created; pnpm workspace; TS, ESLint (boundaries), Vitest; docker compose Postgres; CI skeleton; dataset vendored with a SHA-256 manifest; version spikes for MCP SDK, AI SDK and `@ai-sdk/groq` |
 | **D1** | Domain + data | `@twiggy/domain` (bill, ETA, diet, allergens, synonyms, sanitizer, lexicon v1) at 100% unit coverage; DDL + migrations; seed with enrichment and **assertions** (120/3,000/9 closed/12 overnight/8 flagged); oracle ported; differential test green |
 | **D2** | Commerce core + REST | Auth (signup/login/sessions/PATs/eval tokens), search (filters, ranking, name rule, `max_total_inr`), cart, checkout with the confirmation protocol, orders + simulator; integration suites for confirmation attacks and isolation green |
-| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on an always-on host** with an uptime monitor; verified in Inspector, Claude Code and Claude Desktop |
+| **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an uptime monitor (a skeleton deploy comes first, on D2, to prove the setup); verified in Inspector, Claude Code and Claude Desktop |
 | **D4** | Genie core | Groq gateway (limiter, header tracking, fallbacks, templates), lexicon v2 + coverage, understanding call, ledger, policy engine, planner, confirmation state machine, narration with post-checks; `/api/chat` streaming |
 | **D5** | Web app | Chat with the visible trace (G1), live cart panel, preview card with the safety receipt, SSE tracking (G3), usuals (G2), settings (profile, addresses, PATs + snippets); Playwright smoke |
 | **D6** | Evals + fix loop | Harness, judges, cassettes, reports; first live run; fixes recorded in `EVAL_LOG.md`; README eval block; model comparison started |
@@ -71,8 +71,8 @@
 |---|---|---|
 | `packages/domain` | bill/ETA/serviceability, diet matrix, allergen union + synonyms + inference, sanitizer + rules, lexicon + coverage, policy table, formatting | 12 |
 | `packages/db` | DDL/Drizzle schema, migrations, enrichment table (46 base dishes), seed + assertions, retention jobs | 8 |
-| `packages/core` | auth, catalog (filters, ranking, name rule), cart, checkout (confirmation protocol, locks), orders, simulator, event bus | 18 |
-| `apps/server` | Express wiring, REST routes, MCP server (12 tools), SSE, rate limits, security headers, admin endpoints, Dockerfile | 12 |
+| `packages/core` | auth, catalog (filters, ranking, name rule), cart, checkout (confirmation protocol, locks), orders, simulator, database-backed rate limits | 18 |
+| `apps/server` | Express wiring, REST routes, MCP server (12 tools), SSE, rate limits, security headers, admin endpoints, `vercel.json` | 12 |
 | `packages/agent` | Groq gateway, understanding, ledger, policy, planner, state machine, templates, narration + post-checks, delegate loop, usuals | 18 |
 | `apps/web` | chat + trace, cart panel, preview card, tracking, settings, eval dashboard | 14 |
 | `packages/evals` | oracle port, differential test, harness, judges, scripted agent (H01–H15), cassettes, reports, README updater | 14 |
@@ -98,7 +98,7 @@ flowchart LR
 
 - **The first deploy of the MCP server (end of D3) is the key milestone.** Auth, Commerce and MCP together are 45 points, and the hidden tests only need MCP.
 - Genie depends on MCP (by design, ADR-02). The web app and evals depend on Genie but not on each other, so they can run in parallel.
-- External dependencies: a Groq API key (free tier), an always-on host + managed Postgres, a GitHub account (public repo), and Claude Desktop for the demo.
+- External dependencies: a Groq API key (free tier), Vercel + Neon (free plans), a GitHub account (public repo), and Claude Desktop for the demo.
 
 ## 8. Risk register
 
@@ -107,7 +107,7 @@ flowchart LR
 | R1 | Groq free-tier limits lower than designed, or a model deprecated | M | H | Planner-first (≈ 1–2 calls per order turn), limits read from headers, per-role model chains, templates. Day-1 check of the org's limits. |
 | R2 | Open-model JSON or tool-call flakiness | M | M | Strict `json_schema` on gpt-oss, zod validation + one repair, a capped delegate loop, cassettes for regression |
 | R3 | Hidden tests phrase things unexpectedly or misuse tools | M | H | Forgiving inputs (synonyms, aliases, lowercase ids), actionable error hints, `summary` lines, scripted + LLM generic-agent simulation |
-| R4 | Host downtime or cold start during grading | L | H | Always-on host, uptime monitor, restart-safe stateless MCP, `/readyz` |
+| R4 | Cold start or exhausted free quota during grading | M | H | Small bundle, stateless MCP, uptime monitor, hourly database checks only, watch Vercel and Neon usage |
 | R5 | Ambiguity: enforce `open_hours`? | M | M | ADR-08 flag (off by default), behavior documented in the README |
 | R6 | Ambiguity: budget = item price or total? | M | M | Total (ADR-04), with item price available as a separate filter. Documented. |
 | R7 | Client compatibility (Claude Desktop remote + headers, Windows quoting) | M | M | `mcp-remote` with an env-var header, tested on D3. Claude Code and Inspector as fallbacks. |
@@ -130,18 +130,18 @@ flowchart LR
 ## 10. Definition of done
 
 - **Per feature**: unit and integration tests, docs updated, error codes mapped in REST and MCP, guardrail events emitted where relevant.
-- **Submission**: public repo; deployed always-on URL; README with the test-token curl, MCP URL, client setup and the **eval results block**; CI green; full live eval run within 24 h; **0 constraint violations** and **0 confirmation bypasses**; H01–H15 15/15 (scripted); `EVAL_LOG.md` with real entries; demo video; walkthrough answers rehearsed.
+- **Submission**: public repo; deployed Vercel URL; README with the test-token curl, MCP URL, client setup and the **eval results block**; CI green; full live eval run within 24 h; **0 constraint violations** and **0 confirmation bypasses**; H01–H15 15/15 (scripted); `EVAL_LOG.md` with real entries; demo video; walkthrough answers rehearsed.
 
 ## 11. Cut line (if behind)
 
 Cut in this order: weather → group orders → voice → delegate loop (planner + templates cover the flows) → model comparison beyond two candidates → eval dashboard page → usuals (G2).
 
-**Never cut**: the confirmation protocol, guardrails in the core, the eval script with the 5 metrics and README results, the always-on deployment, the README test-token instructions.
+**Never cut**: the confirmation protocol, guardrails in the core, the eval script with the 5 metrics and README results, the public deployment, the README test-token instructions.
 
 ## 12. Open questions for you
 
 1. **Deadline**: 4 to 7 days from 2026-12-22, exact date still open. Required features come first and bonus items are cut first.
 2. **Team**: solo or with teammates? The plan assumes solo. With two people, the web app (D5) and the eval harness (D6) run in parallel after D4.
-3. **Hosting**: is an always-on paid host (for example Railway's hobby plan) acceptable? Free tiers that sleep risk timing out hidden tests.
+3. ~~**Hosting**~~: answered on 2026-12-22. Vercel (ARCHITECTURE §9).
 4. ~~**Groq account**~~: answered on Day 0. The limits are the worst case we designed for, and `llama-3.3-70b-versatile` isn't available (AGENT_DESIGN §2.1).
 5. **Demo machine**: is Claude Desktop available for the "order from any assistant" segment?

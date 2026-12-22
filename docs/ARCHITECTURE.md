@@ -10,7 +10,7 @@ Twiggy Genie is three things on one trust core:
 2. **Twiggy MCP server**: a remote Streamable HTTP endpoint at `/mcp`, authenticated per user with bearer tokens. It exposes the 8 contract tools plus a few helper tools.
 3. **Genie**: Twiggy's own web agent (streaming chat, visible tool calls, live cart). It talks to the core **only through the same MCP server** that Claude, ChatGPT or Gemini would use.
 
-It ships as one deployable: a Node 22 container serving the REST API, the MCP endpoint, SSE streams, the Genie agent runtime and the static web app, backed by one PostgreSQL database.
+It ships as one Vercel deployment: an Express app (REST API, MCP endpoint, SSE streams, Genie agent runtime) running as a Vercel Function, plus the static web app on the same origin, backed by one PostgreSQL database.
 
 ### Design principles
 
@@ -19,7 +19,7 @@ It ships as one deployable: a Node 22 container serving the REST API, the MCP en
 | P1 | **The server is the trust boundary.** Third-party assistants are not ours to control, so every safety rule lives in the commerce core. | Allergen, diet, closed-restaurant, budget, confirmation and ownership rules are enforced in services and DB transactions. Prompts only make the agent *polite* about them. |
 | P2 | **One policy engine, three interfaces.** | REST routes, MCP tools and Genie are thin adapters over the same service layer and `@twiggy/domain` policy functions. A rule can't drift between interfaces. |
 | P3 | **LLM proposes, code disposes.** | The LLM handles language: it reads free-form requests, phrases replies, and handles open-ended requests the planner passes to it. Code makes every irreversible or safety-critical decision: which constraints apply, whether to ask or act, which tool calls run for common requests, and when to place an order. |
-| P4 | **Boring infrastructure.** | A modular monolith, one Postgres, in-process event bus and simulator. No microservices, queues or vector DB, because nothing in the problem needs them. |
+| P4 | **Boring infrastructure.** | A modular monolith and one Postgres, which holds all shared state. Nothing relies on process memory or background timers, so any function instance can serve any request. No microservices, queues or vector DB, because nothing in the problem needs them. |
 | P5 | **Everything observable and measurable.** | Every MCP call is audit-logged with latency and outcome. Every guardrail hit is a structured event. The eval harness reads ground truth from the DB, not from the agent's prose. |
 | P6 | **Quota-frugal AI.** The LLM is Groq's free tier (a project constraint). Worst-case limits are about 10 requests/min, 100 requests/day and 8K tokens/min **per model**. | The commerce core and MCP server never call an LLM, so graders and third-party clients don't depend on our quota. Genie spends at most about 2 LLM calls per turn and **zero** on confirmations. It routes roles across models (each has its own quota), keeps a cacheable static prompt prefix, and falls back to deterministic templates instead of failing. |
 
@@ -30,7 +30,7 @@ flowchart LR
   user["Twiggy user (browser)"]
   ext["Third-party assistants: Claude Desktop, Claude Code, Cursor, ChatGPT, Gemini"]
   grader["Grader harness (hidden tests)"]
-  subgraph twiggy["Twiggy platform (one container)"]
+  subgraph twiggy["Twiggy platform (one Vercel deployment)"]
     genie["Genie web app + agent"]
     mcp["MCP server /mcp"]
     core["Commerce core"]
@@ -71,7 +71,7 @@ flowchart TB
       cart["CartService: single-restaurant cart, versioning"]
       checkout["CheckoutService: preview, confirmation, place"]
       orders["OrderService: track, cancel, history, usuals"]
-      sim["Order simulator worker"]
+      sim["Order simulator (applied on read)"]
     end
 
     subgraph domain["Pure domain (package @twiggy/domain)"]
@@ -81,7 +81,6 @@ flowchart TB
       lexicon["Constraint lexicon: allergens, diets, spice, Hinglish"]
     end
 
-    bus["Event bus (in-process; LISTEN/NOTIFY when scaled out)"]
     audit["Audit + guardrail event log"]
   end
 
@@ -94,13 +93,12 @@ flowchart TB
   mcpep --> authm
   rest --> core
   mcpep --> core
-  agent -->|loopback HTTP + bearer| mcpep
+  agent -->|HTTP to own public URL + bearer| mcpep
   agent --> llm
   rest -->|/api/chat| agent
   core --> domain
   core --> db
-  core --> bus
-  bus --> sse
+  sse -->|polls for changes| db
   core --> audit
   sim --> db
 ```
@@ -209,21 +207,19 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  participant S as Simulator tick (1 s)
-  participant D as Postgres
-  participant B as Event bus
-  participant E as SSE /api/stream
   participant W as Genie UI
-  S->>D: UPDATE orders SET status = next WHERE id = ? AND status = current AND next_transition_at <= now()
-  D-->>S: 1 row (transition won)
-  S->>D: INSERT order_events
-  S->>B: emit order.updated {userId, orderId, status, eta}
-  B->>E: fan-out to that user's connections
-  E-->>W: event order.updated
+  participant E as SSE /api/stream
+  participant D as Postgres
+  loop every 2 s while the stream is open
+    E->>D: apply this user's due transitions (status-guarded UPDATE + order_events)
+    E->>D: read new events and the cart version
+    D-->>E: changes
+    E-->>W: event order.updated / cart.updated
+  end
   W->>W: tracking card animates, Genie posts "Out for delivery, about 9 min"
 ```
 
-Orders placed from Claude Desktop also show up live in the Genie UI, because events go out per user, not per client.
+Orders placed from Claude Desktop also show up live in the Genie UI, because the stream reads everything belonging to the user, whichever client changed it.
 
 ## 5. The guardrail enforcement map
 
@@ -259,44 +255,50 @@ These numbers came out of profiling the dataset. Under a strict "total includes 
 
 ## 7. Order simulator
 
-- A single in-process worker ticks every second (`setInterval`, `unref`). It selects due orders with `status NOT IN ('DELIVERED','CANCELLED') AND next_transition_at <= now()` through a partial index.
-- Every transition is a **status-guarded UPDATE** (`WHERE id = $1 AND status = $current`), so double ticks, concurrent cancels and a restart mid-transition can't corrupt state. The guarded UPDATE is the lock.
-- **Lazy catch-up**: `track_order` applies due transitions before reading. That keeps reads correct even if the worker is paused or the container restarted.
+- There is **no background worker**: a Vercel Function only runs while it serves a request. An order's status is a function of time, and due transitions are applied **before every read or cancel** of that order (`track_order`, order lists, `cancel_order`, the SSE streams).
+- Catch-up applies all due steps in order, and each next step is timed from the **scheduled** time of the previous one, not from when somebody happened to look. An order left alone for an hour reads as delivered, with the right timestamps.
+- Every transition is a **status-guarded UPDATE** (`WHERE id = $1 AND status = $current`), so simultaneous reads, concurrent cancels and a function stopping mid-way can't corrupt state. The guarded UPDATE is the lock.
 - Phase durations follow the ETA (simulated minutes): PLACED→ACCEPTED 1, ACCEPTED→PREPARING 1, PREPARING→OUT_FOR_DELIVERY `max(prep − 2, 3)`, OUT_FOR_DELIVERY→DELIVERED `handover (3) + ride`. The real duration is simulated time ÷ `SIM_TIME_SCALE` (default 20). **Real-time floors** keep PLACED at ≥ 30 s and ACCEPTED at ≥ 45 s, so the **cancellation window is always ≥ 75 s of wall-clock time**. A grader's agent that places an order and then cancels it two LLM turns later should still succeed.
-- Cancel is allowed only in `PLACED` and `ACCEPTED`. It uses the same status-guarded UPDATE pattern, so cancel-vs-simulator races resolve deterministically.
+- Cancel is allowed only in `PLACED` and `ACCEPTED`. It uses the same status-guarded UPDATE pattern, after catching up, so an order that should already be cooking can't be cancelled.
 
 ## 8. Realtime and eventing
 
-- An `EventBus` (typed `EventEmitter`) carries `cart.updated`, `order.updated` and `guardrail.triggered`, keyed by `userId`.
-- `GET /api/stream` (session- or bearer-authenticated SSE) fans out the events for that user, with heartbeats every 15 s and a `Last-Event-ID` replay for order events from `order_events`.
-- Scale-out path, documented but not built: publish via Postgres `NOTIFY twiggy_events` and have each instance `LISTEN`. No Redis needed until many instances.
+- Events are not pushed between processes: the request that changes a cart and the request streaming to the browser may run on different instances.
+- `GET /api/stream` (session- or bearer-authenticated SSE) reads the user's cart version, new `order_events` and new `guardrail_events` from Postgres every 2 s and sends what changed, with heartbeats every 15 s and a `Last-Event-ID` replay for order events.
+- A stream ends itself after 4 minutes (the function limit is 300 s) and the browser's `EventSource` reconnects. The web app closes the stream while the tab is hidden, so an idle tab doesn't use up function or database quota.
+- `LISTEN/NOTIFY` is not used: it doesn't work through a pooled connection.
 
 ## 9. Deployment topology
 
 ```mermaid
 flowchart LR
-  gh["GitHub (public repo)"] -->|Actions: lint, typecheck, test, build| img["Docker image (multi-stage, distroless node 22)"]
-  img --> rw["Railway service: twiggy-server (always on, 1 instance, healthcheck /readyz)"]
-  rw --> pg[("Managed Postgres: Railway PG or Neon (pooled)")]
-  rw --> groq["Groq API (free tier)"]
-  dev["Local: docker compose (server + postgres)"]
+  gh["GitHub (public repo)"] -->|push to main| vc["Vercel build"]
+  gh -->|Actions: lint, typecheck, test, build| ci["CI"]
+  vc --> cdn["CDN: React SPA"]
+  vc --> fn["Vercel Function: Express app (region sin1)"]
+  fn -->|pooled| pg[("Neon Postgres, Singapore")]
+  fn --> groq["Groq API (free tier)"]
+  dev["Local: pnpm dev + docker compose Postgres"]
 ```
 
 | Concern | Choice |
 |---|---|
-| Runtime | One Docker image. `node dist/server.js` serves API, `/mcp`, SSE and the SPA. Same origin, so no CORS or cookie-domain issues for the UI. |
-| Host | **Railway** (always-on, Docker, managed Postgres, HTTPS domain). Alternatives: Fly.io (`min_machines_running=1`), Render paid. **Avoid scale-to-zero hosts**: hidden tests arrive at unknown times and a 30 s cold start can time out an MCP client. |
-| DB | Railway Postgres or Neon (pooled URL). Migrations run on deploy (`drizzle-kit migrate`) before the server starts. Seed is idempotent (upsert by dataset id). |
-| Config | 12-factor env vars: `DATABASE_URL`, `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
-| Health | `/healthz` (process alive), `/readyz` (DB reachable + seed checksum matches). |
-| Uptime | External uptime monitor on `/readyz` + `/mcp` (tools/list with a canary token) from submission until results. |
+| Host | **Vercel**, Hobby plan (user decision, 2026-12-22). One project: the SPA as static files and the Express app as one Node function, same origin, so no CORS or cookie-domain issues for the UI. Vercel doesn't document how it handles workspace packages that ship TypeScript source, so the server is bundled with esbuild (`apps/server/build.mjs`). An early deploy has to prove the whole setup, including the native argon2 module. |
+| Limits that shape the design | 300 s per request, streaming included. 4.5 MB request body. Cron at most once a day. No state or timers can be relied on between requests. |
+| DB | **Neon** free plan through the Vercel Marketplace, in Singapore, with the function pinned to `sin1` next to it (Neon has no Mumbai region). The app uses the pooled URL; migrations and seed use the direct URL. |
+| Migrations and seed | Run in the production build only (never from a preview deployment). Both are safe to repeat. |
+| Rate limits and Groq budget | Counted in Postgres (`rate_limits`), because memory is per instance. |
+| Genie → MCP | An HTTP call to the deployment's own production URL, taken from configuration (`PUBLIC_BASE_URL`), **never** from the request's `Host` header, because the call carries a user's agent token. |
+| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_RESERVE_REQUESTS`, `EVAL_HARNESS_KEY`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `COOKIE_SECRET`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Health | `/healthz` (function alive, **no database query**), `/readyz` (DB reachable + seed checksum matches). |
+| Cold starts | The function and the database both sleep when idle (Neon after 5 minutes). An external monitor pings `/healthz` often and `/readyz` with an MCP `tools/list` canary **only hourly**: waking the database every few minutes would use up the free plan's 100 compute-hours before the month ends. |
 
 ## 10. Repository layout
 
 ```
 twiggy-genie/
 ├─ apps/
-│  ├─ server/            # Express app: REST, /mcp, SSE, simulator, static SPA, agent wiring
+│  ├─ server/            # Express app: REST, /mcp, SSE, agent wiring
 │  └─ web/               # React SPA (Vite): chat, trace, cart, tracking, settings, eval dashboard
 ├─ packages/
 │  ├─ domain/            # pricing, eta, policy, lexicon, sanitizer (pure, 100% unit-tested)
@@ -308,7 +310,7 @@ twiggy-genie/
 ├─ data/twiggy_genie_v1/ # dataset as provided (+ SHA-256 manifest)
 ├─ docs/                 # these documents + EVAL_LOG.md
 ├─ docker-compose.yml
-├─ Dockerfile
+├─ vercel.json
 └─ .github/workflows/ci.yml
 ```
 
@@ -332,8 +334,8 @@ twiggy-genie/
 
 | ADR | Decision | Status |
 |---|---|---|
-| ADR-01 | Modular monolith, one container, one Postgres | Accepted |
-| ADR-02 | Genie consumes the core only via MCP over loopback HTTP with a per-user agent token (no in-memory shortcut) | Accepted |
+| ADR-01 | Modular monolith, one deployable, one Postgres | Accepted |
+| ADR-02 | Genie consumes the core only via MCP over HTTP with a per-user agent token (no in-memory shortcut) | Accepted |
 | ADR-03 | Confirmation = DB-backed opaque single-use id bound to user, cart version, snapshot hash and address. Not a signed JWT, because single use needs state anyway. | Accepted |
 | ADR-04 | Budgets apply to the **final payable total** (items + GST + delivery + platform). Explicit budgets are hard, default budget needs an acknowledgement. | Accepted |
 | ADR-05 | Profile allergens/diet are always enforced server-side. Chat-declared restrictions can only **tighten**. Loosening needs a profile edit in the UI. | Accepted |
@@ -344,12 +346,13 @@ twiggy-genie/
 | ADR-10 | No address-mutation tool over MCP. Addresses are managed only in the authenticated web UI. | Accepted |
 | ADR-11 | Name-inferred allergens are unioned with declared allergens (adds "fish", catches data gaps). Advisory "shared-kitchen" warnings, never silent. | Accepted |
 | ADR-12 | The LLM is Groq's free tier, so Genie is **planner-first**. Lexicon + deterministic planner + templates handle common turns. The LLM reads free-form input, narrates proposals and handles open-ended requests in a capped tool loop. Roles are routed across models with separate quotas, and Genie falls back to templates when quota runs out. No LLM in the MCP/commerce path. | Accepted (project constraint) |
+| ADR-13 | Deploy on Vercel with Neon Postgres. All shared state lives in Postgres: the order simulator is applied on read, SSE polls, rate limits are rows. | Accepted (user decision, 2026-12-22) |
 
 ## 13. Scaling and evolution (what changes at 100×)
 
 | Pressure | Change |
 |---|---|
-| Multiple instances | `NOTIFY/LISTEN` event fan-out, rate limits in Redis, simulator leader election (`pg_try_advisory_lock`). |
+| Database polling by SSE streams | A push service or Redis pub/sub instead of 2 s polling. |
 | Elicitation / server push over MCP | Stateful MCP sessions with session affinity, or a shared session store. |
 | Catalog size (millions of dishes) | Precomputed per-city materialized views, PostGIS for geo, an OpenSearch index for text. |
 | Agent load | Split `@twiggy/agent` into its own service. It already talks MCP over HTTP, so this is a deployment change, not a code change. Higher Groq limits would only change the gateway's per-model settings; the turn pipeline stays the same. |

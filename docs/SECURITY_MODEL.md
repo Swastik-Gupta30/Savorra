@@ -48,7 +48,7 @@ flowchart LR
   x -->|bearer token| mcp
   g -->|eval token| mcp
   data -->|sanitized at seed| db
-  orch -->|agent token, loopback| mcp
+  orch -->|agent token| mcp
   orch <-->|prompts out, text back: treated as untrusted| llm
   api --> core
   mcp --> core
@@ -180,7 +180,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 
 ### 4.9 Availability: rate limits and the Groq quota
 
-- REST, MCP and auth limits are in API_SPECIFICATION §6. The commerce core and MCP server have **no LLM dependency**, so quota exhaustion can't affect graders or third-party clients.
+- REST, MCP and auth limits are in API_SPECIFICATION §6. They are counted in Postgres, because a serverless instance's memory is neither shared nor lasting. The commerce core and MCP server have **no LLM dependency**, so quota exhaustion can't affect graders or third-party clients.
 - Genie's Groq quota (worst case about 100 requests/day per model) is the scarcest resource, so it's split into classes:
 
 | Quota class | Who | Share of each model's daily requests |
@@ -230,7 +230,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 | Groq limits differ from the published table, or a model is deprecated | The docs' table was ambiguous (Free vs Developer). Groq's model lineup changes. | Limits read live from response headers, model chains, template mode, day-1 verification in the console |
 | Open eval endpoint used for DB growth | Required by the contract | Caps, nightly purge, monitoring |
 | Chat text processed by a third party (Groq) | Inherent to using a hosted LLM | Minimization (§4.10), UI notice |
-| Single instance | Hackathon scope | Restart-safe stateless MCP, health checks, uptime monitor |
+| Serverless cold starts and free-plan quotas | Hackathon scope, free hosting | Stateless MCP, all state in Postgres, health checks, uptime monitor |
 
 ## 7. Security test plan
 
@@ -248,8 +248,8 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 
 ## 8. Operational security
 
-- **Deploys** only from CI on `main`. Migrations run before the server starts. Rollback = redeploy the previous image (migrations are additive).
-- **Monitoring**: guardrail events per hour, 4xx/5xx rates, `/mcp` latency, Groq 429 rate and remaining daily requests per model, eval-token mint rate. An uptime monitor on `/readyz` and an MCP `tools/list` canary.
+- **Deploys**: Vercel builds every push to `main`, so a push is a release. Secrets live in Vercel's environment settings. Migrations run in the production build. Rollback = promote the previous deployment (migrations are additive).
+- **Monitoring**: guardrail events per hour, 4xx/5xx rates, `/mcp` latency, Groq 429 rate and remaining daily requests per model, eval-token mint rate. An uptime monitor on `/healthz`, with `/readyz` and an MCP `tools/list` canary hourly.
 - **Incident runbook**:
   1. Token leak: bulk-revoke by kind, rotate `COOKIE_SECRET` to drop all sessions.
   2. `GROQ_API_KEY` leak: rotate it in the Groq console, update the env var, redeploy. Genie runs in template mode meanwhile.

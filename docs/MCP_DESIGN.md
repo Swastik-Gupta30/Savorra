@@ -40,7 +40,7 @@ request-id → rate limit (IP) → bearer auth (sha256 lookup) → rate limit (t
 |---|---|---|---|---|
 | `eval` | `tw_eval_` | `POST /api/eval/token` | 7 days | Graders and our eval harness. A fresh user per call. |
 | `pat` | `tw_pat_` | Settings → *Connect your assistant* (session-only) | ≤ 90 days, revocable | The user's Claude Desktop, Cursor and so on |
-| `agent` | `tw_agent_` | Server-minted for each Genie turn | 15 min | Genie's own MCP client (loopback) |
+| `agent` | `tw_agent_` | Server-minted for each Genie turn | 15 min | Genie's own MCP client |
 | `oauth` (P2) | `tw_oat_` | `/oauth/token` | 1 h + refresh | Claude/ChatGPT native connectors |
 
 - Tokens are 32 random bytes (base64url) behind a kind prefix. **Only SHA-256 hashes are stored.** The plaintext is shown once. `display_prefix` lets users recognize their tokens.

@@ -53,13 +53,15 @@ Planned names from the docs, not built yet: `pnpm eval`, `pnpm eval:report` (rew
 
 ## Architecture
 
-One Node 22 / TypeScript container (pnpm monorepo) serves the REST API, `/mcp`, SSE, the Genie agent and the React SPA, backed by one Postgres. `docs/ARCHITECTURE.md` §10 has the planned layout, §12 the ADRs.
+One Node 22 / TypeScript Express app (pnpm monorepo) serves the REST API, `/mcp`, SSE and the Genie agent, with the React SPA on the same origin, backed by one Postgres. It deploys to **Vercel** (Hobby) with **Neon** Postgres. `docs/ARCHITECTURE.md` §10 has the planned layout, §12 the ADRs.
 
 Decisions that span packages:
 
 - **Safety rules live in the commerce core (`packages/core` + `packages/domain`), never in prompts.** REST and MCP are thin adapters over the same services. Third-party assistants use the MCP server too, so only server-side checks bind every client.
-- **Genie reaches the core only through `/mcp`** over loopback HTTP. `packages/agent` may import `schemas` and the domain lexicon, never `db` or `core`; a lint rule enforces this.
+- **Genie reaches the core only through `/mcp`** over HTTP to its own configured URL, never one taken from the `Host` header. `packages/agent` may import `schemas` and the domain lexicon, never `db` or `core`; a lint rule enforces this.
 - **No LLM calls in the commerce or MCP path.** Genie is planner-first to fit Groq's free-tier quota: code parses, decides whether to ask or act, and plans tool calls. The LLM only interprets free-form text, phrases replies and runs a capped tool loop for open-ended requests. Templates take over when quota runs out.
+- **Serverless: no state in memory and no background timers.** The order simulator is applied when an order is read or cancelled, SSE polls Postgres, and rate limits and the Groq budget are database rows. Requests end within 300 s.
+- **Once Vercel is connected to GitHub, a push to `main` deploys to production.** Say so when asking to push.
 - **Two-phase checkout.** `preview_order` issues a single-use confirmation id bound to the user, cart version, snapshot hash, address and profile. `place_order` re-validates all of it in one transaction. In Genie, only the confirmation state machine calls `place_order`, never the LLM.
 - **Lock order is `carts` → `order_previews` → `orders`** in every transaction. Every cart mutation bumps `version` and invalidates the active preview.
 - **The eval oracle must not import production code**, so a pricing bug can't grade itself.

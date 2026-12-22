@@ -16,7 +16,7 @@ Half the final score is the project and half is the **AI walkthrough**, which as
 
 ## 2. Assets to prepare
 
-1. **Deployed URL** (always-on), with the README's "Test it in 60 seconds" box: the curl for an eval token, the MCP URL, and Inspector steps.
+1. **Deployed URL** (Vercel), with the README's "Test it in 60 seconds" box: the curl for an eval token, the MCP URL, and Inspector steps.
 2. **README** order: what it is → test token and MCP URL → **eval results block** → guarantees (the 5 server-side rules) → architecture diagram → docs index → **"Walkthrough answers"** (3 short paragraphs linking to MCP_DESIGN §6.7, AGENT_DESIGN §16 and `EVAL_LOG.md`). An AI reviewer reading the repo should find every answer within two clicks.
 3. **Demo accounts** (`quota_class = reserved`):
    - *Asha* (Bengaluru, veg, peanut, default budget ₹500) for the flagship flow
@@ -92,7 +92,7 @@ At the default time scale the flagship order runs PLACED → ACCEPTED (30 s) →
 | Failure | Fallback |
 |---|---|
 | Groq quota exhausted or Groq down | Template mode: every flow still works. Mention it as a feature. If needed, switch to the backup video for the Genie part. |
-| Deployed app unreachable | Local `docker compose up` (same seed, same build), driven by the same script. Show the uptime history to explain. |
+| Deployed app unreachable | Local `docker compose up` and `pnpm dev` (same seed, same code), driven by the same script. Show the uptime history to explain. |
 | Claude Desktop can't connect | Claude Code CLI (`claude mcp add --transport http …`), or the LLM generic agent from the eval harness |
 | Simulator too slow or fast for the slot | `SIM_TIME_SCALE` env (60 = delivery in about 1 min) |
 | A live mistake in Genie | Narrate it as a test case: show the trace, the guardrail that caught it, and the eval scenario that covers it |

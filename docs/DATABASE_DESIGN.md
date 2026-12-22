@@ -323,6 +323,14 @@ CREATE TABLE guardrail_events (
 );
 CREATE INDEX guardrail_events_user_at ON guardrail_events(user_id, at DESC);
 
+-- Added on Day 2. Function instances don't share memory, so limits are counted here.
+CREATE TABLE rate_limits (
+  key           text NOT NULL,            -- e.g. 'mcp:<token id>', 'auth:<ip hash>', 'groq:<model>'
+  window_start  timestamptz NOT NULL,
+  count         integer NOT NULL,
+  PRIMARY KEY (key, window_start)
+);
+
 CREATE TABLE dataset_meta (
   dataset             text PRIMARY KEY,         -- 'twiggy_genie_v1'
   restaurants_sha256  text NOT NULL,

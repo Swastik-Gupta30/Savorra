@@ -404,7 +404,7 @@ Each model has its own quota, so `understand` and `narrate` draw from different 
 
 ### 13.2 Pacing and quota guard
 
-- **Per-model limiter**: a client-side RPM token bucket (default 9/min, configurable). TPM and RPD headroom are tracked from `x-ratelimit-remaining-tokens` and `x-ratelimit-remaining-requests` on every response.
+- **Per-model limiter**: an RPM limit (default 9/min, configurable) counted in Postgres, so it holds across function instances. TPM and RPD headroom are also stored there, taken from `x-ratelimit-remaining-tokens` and `x-ratelimit-remaining-requests` on every response.
 - **On 429**: if `retry-after` ≤ 3 s, wait once. Otherwise move to the next model in the chain immediately. A user never waits more than about 3 s for quota.
 - **Reserve**: `LLM_RESERVE_REQUESTS` (for example 20 per model per day) is only spendable by demo, eval and admin accounts, so public traffic can't eat the demo's quota.
 - **Per-user caps**: 6 turns/min and `GENIE_DAILY_TURN_CAP` per day (API_SPECIFICATION §6).
