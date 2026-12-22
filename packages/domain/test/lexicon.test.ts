@@ -264,6 +264,69 @@ describe('never hides what it did not understand', () => {
     }
   });
 
+  // Found by a manual review: foods listed after an allergen were read as wishes.
+  it.each([
+    'allergic to nuts and chicken',
+    'allergic to nuts, chicken',
+    'no egg or chicken',
+    'no egg, chicken or mutton',
+    'without dairy and chicken',
+    'anda, chicken nahi, no egg or chicken',
+  ])('does not read "chicken" as a wish in: %s', (message) => {
+    const { dishes, uncovered } = parseRequest(message);
+    expect(dishes.map((d) => d.query)).not.toContain('chicken');
+    expect(uncovered).toContain('chicken');
+  });
+
+  it('does not read a list of full dish names as a wish', () => {
+    const parsed = parseRequest('no egg, chicken biryani or mutton biryani');
+    expect(parsed.dishes).toEqual([]);
+    expect(parsed.uncovered).toEqual(expect.arrayContaining(['chicken', 'mutton', 'biryani']));
+  });
+
+  it.each([
+    ['no peanuts, chicken biryani for two', 'chicken biryani'],
+    ['no egg or chicken, paneer biryani please', 'paneer biryani'],
+    ['no dairy and a chicken biryani', 'chicken biryani'],
+    ['no peanuts, paneer biryani', 'paneer biryani'],
+    ['peanut allergy, paneer biryani', 'paneer biryani'],
+  ])('still sees the wish in: %s', (message, dish) => {
+    expect(parseRequest(message).dishes.map((d) => d.query)).toEqual([dish]);
+  });
+
+  it.each([
+    ['anything but paneer', ['but']],
+    ['spicy but not oily', ['but', 'not', 'oily']],
+    ['paneer biryani 🚫🥜', ['🚫', '🥜']],
+    ['👍', ['👍']],
+    ['👎', ['👎']],
+    ['biryani for 50 rupees', ['50']],
+    ['dosa for 30 minutes', ['30']],
+  ])('flags what it cannot explain in: %s', (message, uncovered) => {
+    const parsed = parseRequest(message);
+    expect(parsed.uncovered).toEqual(uncovered);
+    expect(parsed.partySize).toBeNull();
+    expect(parsed.reply).toBeNull();
+  });
+
+  it('ignores friendly emoji', () => {
+    expect(parseRequest('yes 👍🏽').reply).toBe('confirm');
+    expect(parseRequest('paneer biryani 😋').uncovered).toEqual([]);
+  });
+
+  it('understands Indian digit grouping', () => {
+    expect(parseRequest('under ₹1,00,000').maxTotalInr).toBe(100_000);
+    expect(parseRequest('under 1,200').maxTotalInr).toBe(1200);
+  });
+
+  it('treats "yes but make it two" as an edit', () => {
+    expect(parseRequest('yes but make it two')).toMatchObject({
+      reply: null,
+      edits: [{ op: 'set_quantity', quantity: 2 }],
+      uncovered: [],
+    });
+  });
+
   it('stays fast on hostile input', () => {
     const started = Date.now();
     for (const text of [

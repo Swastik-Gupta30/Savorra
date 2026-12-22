@@ -2,6 +2,13 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-22 · "Allergic to nuts and chicken" was read as wanting chicken
+
+- **Symptom:** in a review before Day 2, "allergic to nuts and chicken" and "no egg, chicken or mutton" recorded the allergen, then ordered the other food. The message was reported as fully understood, so nothing downstream would have questioned it.
+- **Cause:** chicken isn't one of the allergens we track, so the avoid list ended early and the next word looked like a dish. Existing tests only listed allergens after allergens. The same review found that "anything but paneer" ignored "but", emoji such as 🚫🥜 vanished, and an allergy entered as "dairy products" blocked nothing.
+- **Change:** a food joined to an avoid list is now reported as not understood, which sends it to the LLM or a question. "But" and unknown emoji are reported too, and an allergy phrase blocks every allergen it mentions.
+- **Result:** the new phrasings pass, and "no peanuts, chicken biryani for two" still orders the biryani.
+
 ## 2026-12-22 · Two restaurants could never be ordered from
 
 - **Symptom:** the first run of the independent oracle found 98 options for sample request 14 (Mumbai) and 22 for request 36 (Chennai). The planning-time counts were 115 and 26.

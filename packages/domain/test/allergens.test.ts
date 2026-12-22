@@ -93,3 +93,22 @@ describe('enrichment', () => {
     ).toEqual({ soy: 0.75, egg: 0.25 });
   });
 });
+
+describe('phrases that mention an allergen', () => {
+  it.each([
+    ['peanut butter', ['peanut']],
+    ['Peanut-Butter', ['peanut']],
+    ['dairy products', ['dairy']],
+    ['peanuts and cashews', ['peanut', 'tree_nut']],
+    ['nuts (all kinds)', ['peanut', 'tree_nut']],
+    ['coconut', []],
+  ])('%s', (phrase, allergens) => {
+    expect(parseAllergens([phrase]).allergens).toEqual(allergens);
+  });
+
+  it('matches every spelling of chilli in a dish name', () => {
+    const dish = { name: 'Chilli Paneer (Large)', effectiveAllergens: [] };
+    for (const word of ['chilli', 'chillies', 'chilly', 'Chillis'])
+      expect(allergenConflicts(dish, parseAllergens([word])), word).toHaveLength(1);
+  });
+});

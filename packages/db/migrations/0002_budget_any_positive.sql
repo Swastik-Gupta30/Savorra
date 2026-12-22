@@ -1,0 +1,2 @@
+ALTER TABLE "user_profiles" DROP CONSTRAINT "user_profiles_budget_range";--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profiles_budget_positive" CHECK ("user_profiles"."default_budget_paise" > 0);

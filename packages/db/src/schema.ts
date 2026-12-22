@@ -127,7 +127,7 @@ export const userProfiles = pgTable(
   (t) => [
     check('user_profiles_known_allergens', within(t.allergens, ALLERGENS)),
     check('user_profiles_custom_terms', sql`cardinality(${t.customAllergenTerms}) <= 10`),
-    check('user_profiles_budget_range', sql`${t.defaultBudgetPaise} BETWEEN 5000 AND 5000000`),
+    check('user_profiles_budget_positive', sql`${t.defaultBudgetPaise} > 0`),
   ],
 );
 

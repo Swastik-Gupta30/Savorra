@@ -15,6 +15,8 @@ export function databaseUrl(env: NodeJS.ProcessEnv = process.env): string {
 
 export function connect(url: string = databaseUrl()) {
   const pool = new Pool({ connectionString: url });
+  // Hosted Postgres closes idle connections when it sleeps. Unhandled, that would crash the process.
+  pool.on('error', (error) => console.error('Idle database connection closed:', error.message));
   return { db: drizzle(pool, { schema }), close: () => pool.end() };
 }
 

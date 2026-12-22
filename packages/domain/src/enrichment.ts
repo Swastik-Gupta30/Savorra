@@ -2,7 +2,7 @@ import { uniqueAllergens } from './allergens';
 import { VARIANTS, type Allergen, type Course, type Variant } from './types';
 
 /** Bump when enrichment or sanitizer output changes, so the seed rewrites the catalog. */
-export const ENRICHMENT_VERSION = 1;
+export const ENRICHMENT_VERSION = 2;
 
 interface BaseDish {
   cuisine: string;

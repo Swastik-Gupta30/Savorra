@@ -123,7 +123,7 @@ The **server-side cart is the source of truth** for cart contents. The state onl
 | 7 | **Auto-preview**: if `cart.version` changed this turn and no successful preview followed, the orchestrator calls `preview_order` with the ledger's budget and ETA | – |
 | 8 | **Reply**: LLM narration from a FACTS object, or its template twin (§9) | gpt-oss-120b, ≤ 1 call |
 | 9 | **Post-checks**: every ₹ amount and minute count in the reply must appear in FACTS. No "order placed" claim without a `place_order` success this turn. At most one question. The preview card is attached whenever a confirmation is pending. A failed check swaps in the template twin and logs `narration_mismatch`. | – |
-| 10 | Persist messages (UI parts + per-call usage), the new state and a `data-policy` part. Emit `cart.updated`. | – |
+| 10 | Persist messages (UI parts + per-call usage), the new state and a `data-policy` part. The live cart panel picks up the new cart version from the stream. | – |
 
 LLM calls per turn type:
 

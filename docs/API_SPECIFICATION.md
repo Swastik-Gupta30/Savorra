@@ -102,7 +102,7 @@ stateDiagram-v2
 
 - Simulated minutes run at `SIM_TIME_SCALE` (default 20×). The real-time floors guarantee a **cancellation window of at least 75 s**.
 - Cancellation is allowed only in `PLACED` and `ACCEPTED`, otherwise `ORDER_NOT_CANCELLABLE` (details include the current status). A cancelled order shows `refund: {amount_inr, status: "initiated"}`.
-- Transitions are status-guarded and appended to `order_events`. SSE pushes each one.
+- Transitions are status-guarded and appended to `order_events`. The SSE streams pick them up from there.
 
 ## 3. Shared objects
 
@@ -162,7 +162,7 @@ stateDiagram-v2
 - `diet` accepts `veg | jain | eggetarian | nonveg` plus aliases (*vegetarian, non-veg, nonvegetarian, egg*). Missing means `nonveg`.
 - `allergens` is canonicalized via synonyms (*peanuts → peanut, nuts → peanut + tree_nut, milk → dairy, prawn → shellfish …*). Unknown terms become `custom_allergen_terms`.
 - `city` must be one of the 6 cities or their aliases (*Bangalore, Bombay, New Delhi, Madras, Poona, Secunderabad*). Anything else returns 400 with the supported list.
-- `budget` is optional and becomes the profile's **default budget** in rupees.
+- `budget` is optional and becomes the profile's **default budget** in rupees. Any positive amount is accepted: a tester may use a deliberately tiny one.
 - Creates a **fresh** user every call, with a default address "City centre" at the city's drop point.
 
 ```jsonc

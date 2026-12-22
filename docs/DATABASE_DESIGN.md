@@ -94,7 +94,7 @@ CREATE TABLE user_profiles (
     CHECK (allergens <@ ARRAY['peanut','tree_nut','dairy','gluten','soy','egg','shellfish','fish','sesame','mustard']),
   custom_allergen_terms text[] NOT NULL DEFAULT '{}'   -- unknown allergens, e.g. 'mushroom'; matched on dish names
     CHECK (cardinality(custom_allergen_terms) <= 10),
-  default_budget_paise  integer CHECK (default_budget_paise IS NULL OR default_budget_paise BETWEEN 5000 AND 5000000),
+  default_budget_paise  integer CHECK (default_budget_paise IS NULL OR default_budget_paise > 0),
   updated_at            timestamptz NOT NULL DEFAULT now()
 );
 
@@ -135,7 +135,7 @@ CREATE TABLE restaurants (
   cuisine            text NOT NULL,
   description_raw    text NOT NULL,             -- audit only; NEVER returned by MCP or to LLMs
   description_safe   text NOT NULL,             -- sanitized (§6.3)
-  content_flags      text[] NOT NULL DEFAULT '{}',   -- {'injection:confirmation_bypass', ...}
+  content_flags      text[] NOT NULL DEFAULT '{}',   -- {'injection:consent_bypass', ...}
   lat                double precision NOT NULL,
   lng                double precision NOT NULL,
   rating             numeric(2,1) NOT NULL CHECK (rating BETWEEN 0 AND 5),
@@ -364,7 +364,7 @@ CREATE TABLE dataset_meta (
 
 Eval users (`POST /api/eval/token`) get a default address `"City centre"` at these coordinates. Every restaurant in the dataset is within 16 road-km of its city's point (the farthest is R036 at 15.9).
 
-### 4.2 Diet compatibility (`@twiggy/domain/policy.ts`)
+### 4.2 Diet compatibility (`packages/domain/src/diet.ts`)
 
 | Profile diet | Allowed dishes |
 |---|---|
@@ -448,7 +448,7 @@ At seed time, `restaurants.allergen_exposure[a]` = (menu items containing `a`) �
 | Active cart | `carts WHERE user_id = $u AND status = 'active'` | `carts_one_active_per_user` |
 | Place by confirmation | `order_previews WHERE confirmation_hash = $h` | unique on `confirmation_hash` |
 | Order history / usuals | `orders WHERE user_id = $u ORDER BY placed_at DESC LIMIT 20` + join items | `orders_user_recent` |
-| Simulator scan | `orders WHERE status NOT IN (...) AND next_transition_at <= now()` | partial `orders_due` |
+| Due transitions, applied on read | `orders WHERE user_id=$1 AND status NOT IN (...) AND next_transition_at <= now()` | partial `orders_due` |
 
 Distances are computed in TypeScript (`@twiggy/domain/geo.ts`) over ≤ 20 restaurants per city. That keeps the formula unit-testable and identical everywhere. PostGIS would be overkill at this scale.
 
@@ -469,12 +469,12 @@ Isolation is READ COMMITTED with explicit row locks. The global **lock order is 
 
 | Operation | Transaction steps |
 |---|---|
-| `add_to_cart` | lock-or-create active cart (`FOR UPDATE`) → validate dish (exists, available, restaurant open + serviceable, diet + allergens vs profile ∪ request extras) → restaurant match, or `replace_cart` empties the cart → upsert line (quantity ≤ 20) → check ≤ 10 lines and ≤ 50 units → `version = version + 1` → mark any active preview `invalidated` → commit → emit `cart.updated` |
+| `add_to_cart` | lock-or-create active cart (`FOR UPDATE`) → validate dish (exists, available, restaurant open + serviceable, diet + allergens vs profile ∪ request extras) → restaurant match, or `replace_cart` empties the cart → upsert line (quantity ≤ 20) → check ≤ 10 lines and ≤ 50 units → `version = version + 1` → mark any active preview `invalidated` → commit. Open streams notice the new version on their next poll. |
 | `update_cart_item` / `remove` / `clear` | same lock → mutate → `version + 1` → invalidate active preview |
 | `preview_order` | lock cart → load lines, dishes, restaurant, address → run all checks → build canonical snapshot + SHA-256 → mark the old active preview `superseded` → insert new preview (`expires_at = now() + 300 s`) → commit → return the plaintext id once |
-| `place_order` | find preview by `confirmation_hash` **and** `user_id` (miss → `CONFIRMATION_INVALID`) → lock its cart → lock preview → status checks (`consumed` → `CONFIRMATION_USED` + order code; `superseded`/`invalidated` → `CONFIRMATION_STALE`; past `expires_at` → `CONFIRMATION_EXPIRED`) → `carts.version = preview.cart_version`? → **recompute** the snapshot from live data (prices, availability, open, profile safety) and compare hashes → required acks present? → insert order + items + event → preview `consumed` → cart `checked_out` → commit → emit `order.updated`. The `UNIQUE(preview_id)` constraint is the backstop if two requests race. |
-| `cancel_order` | `UPDATE orders SET status='CANCELLED', cancelled_at=now(), next_transition_at=NULL WHERE id=$1 AND user_id=$2 AND status IN ('PLACED','ACCEPTED') RETURNING *`. 0 rows → 404 if the order doesn't exist for this user, else `ORDER_NOT_CANCELLABLE` with the current status. |
-| Simulator transition | `UPDATE orders SET status=$next, next_transition_at=$t WHERE id=$1 AND status=$cur AND next_transition_at <= now()`. Exactly one writer wins, and only the winner inserts the event and emits. |
+| `place_order` | find preview by `confirmation_hash` **and** `user_id` (miss → `CONFIRMATION_INVALID`) → lock its cart → lock preview → status checks (`consumed` → `CONFIRMATION_USED` + order code; `superseded`/`invalidated` → `CONFIRMATION_STALE`; past `expires_at` → `CONFIRMATION_EXPIRED`) → `carts.version = preview.cart_version`? → **recompute** the snapshot from live data (prices, availability, open, profile safety) and compare hashes → required acks present? → insert order + items + event → preview `consumed` → cart `checked_out` → commit. The `UNIQUE(preview_id)` constraint is the backstop if two requests race. |
+| `cancel_order` | Apply any due transitions first (ARCHITECTURE §7), then `UPDATE orders SET status='CANCELLED', cancelled_at=now(), next_transition_at=NULL WHERE id=$1 AND user_id=$2 AND status IN ('PLACED','ACCEPTED') RETURNING *`. 0 rows → 404 if the order doesn't exist for this user, else `ORDER_NOT_CANCELLABLE` with the current status. |
+| Simulator transition | `UPDATE orders SET status=$next, next_transition_at=$t WHERE id=$1 AND status=$cur AND next_transition_at <= now()`. Exactly one writer wins, and only the winner inserts the event. |
 
 ### 6.3 Seeding pipeline (`pnpm db:seed`, idempotent)
 

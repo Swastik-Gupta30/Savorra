@@ -1,5 +1,7 @@
-// Zero-width, bidi-control and other invisible characters used to hide or reorder text.
-const INVISIBLE = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/gu;
+// Characters that hide or reorder text: zero-width, bidi controls, blank fillers, variation
+// selectors, and the invisible "tag" letters that can carry a whole message to an AI unseen.
+const INVISIBLE =
+  /\p{Cf}|\u034f|[\u115f\u1160]|[\u17b4\u17b5]|[\ufe00-\ufe0f]|[\u{e0100}-\u{e01ef}]/gu;
 const CONTROL = /[\p{Cc}]/gu;
 
 /** NFKC-normalizes, strips invisible and control characters, and collapses whitespace. */
@@ -18,7 +20,7 @@ export function stem(word: string): string {
     .replace(/(sh|ch|x|ss)es$/, '$1')
     .replace(/oes$/, 'o')
     .replace(/([^s])s$/, '$1')
-    .replace(/ie$/, 'y');
+    .replace(/(?:ie|y)$/, 'i'); // chilly, chillies and chilli all match
 }
 
 export function stemmedWords(text: string): string[] {

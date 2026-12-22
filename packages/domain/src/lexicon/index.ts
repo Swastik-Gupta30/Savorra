@@ -76,12 +76,15 @@ class Scanner {
   }
 }
 
+const FRIENDLY_EMOJI = /[🙏👍👌😊🙂😋🤤😀😄😁😍❤]|[\u{1f3fb}-\u{1f3ff}]/gu;
+
 function normalize(message: string): string {
   return cleanText(message)
+    .replace(FRIENDLY_EMOJI, ' ')
     .toLowerCase()
     .replace(/[’'`]/g, '')
     .replace(/₹/g, ' rs ')
-    .replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/(\d),(?=(?:\d{2},)*\d{3}\b)/g, '$1') // 1,200 and 1,00,000
     .replace(/(\d)\s*\/-/g, '$1 ')
     .replace(/(\d)(?=(?:rs|min|mins|minutes?|hours?|hrs?)\b)/g, '$1 ')
     .replace(/-/g, ' ')
@@ -118,6 +121,35 @@ const TARGET = `(?:the |my |that )?(${FOOD_RUN}|it)`;
 // "nuts, eggs and milk". An item can't run into a dish name: "no egg fried rice" is ambiguous.
 const ITEM = `${ALLERGEN_TERM}(?! ${FOOD_WORD}(?![a-z]))`;
 const ALLERGEN_LIST = `(${ITEM}(?:(?:\\s*,\\s*(?:and |or )?| and | or | aur | ya |\\s*&\\s*)(?:no |any )?${ITEM})*)`;
+
+// Foods listed after an allergen: "no egg, chicken or mutton", "allergic to nuts and chicken".
+const LISTED_FOODS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:allergic to|no|without|avoid|bina|have|eat|take) (?:any )?${ALLERGEN_LIST}` +
+    `((?:(?:\\s*[,&]\\s*(?:and |or )?| and | or | nor | aur | ya )(?:no |any )?${FOOD_RUN})+)(?![\\p{L}\\p{N}])`,
+  'gu',
+);
+
+const NOT_FOOD = /^(?:,|&|and|or|nor|aur|ya|no|any)$/;
+
+/** Foods that may be part of what the user can't have, so they must not be taken as a wish. */
+function doubtfulFoods(text: string): Set<string> {
+  const doubtful = new Set<string>();
+  for (const [, , list] of text.matchAll(LISTED_FOODS)) {
+    // The list runs up to the food after its last "and" or "or". A full dish name that follows
+    // just a comma after that is the order: "no egg or chicken, paneer biryani".
+    const parts = String(list)
+      .split(/(,|&|\b(?:and|or|nor|aur|ya|no|any)\b)/)
+      .map((part) => part.trim())
+      .filter((part) => part !== '');
+    const lastJoin = parts.findLastIndex((part) => /^(?:&|and|or|nor|aur|ya)$/.test(part));
+    const listEnd = parts.findIndex((part, i) => i > lastJoin && !NOT_FOOD.test(part));
+    parts.forEach((part, i) => {
+      if (NOT_FOOD.test(part)) return;
+      if ((lastJoin >= 0 && i <= listEnd) || !part.includes(' ')) doubtful.add(part);
+    });
+  }
+  return doubtful;
+}
 
 const only = (terms: string) => new RegExp(`^(?:${terms})(?: (?:${terms}))*$`, 'u');
 const ONLY_ALLERGENS = only(ALLERGEN_TERM);
@@ -175,6 +207,10 @@ export function parseRequest(message: string): ParsedRequest {
     uncovered: [],
   };
   if (out.reply) return out;
+  if (text === '' && message.trim() !== '') {
+    out.uncovered.push(message.trim()); // only emoji, for example
+    return out;
+  }
 
   const avoid = ([list]: (string | undefined)[]) => {
     const terms = String(list).split(/\s*(?:,|&|\b(?:and|or|aur|ya|no|any)\b)\s*/);
@@ -224,8 +260,9 @@ export function parseRequest(message: string): ParsedRequest {
 
   // "allergic to peanuts, also eggs": never mistake an allergen for something they want.
   const safetyMentioned = allergens.length > 0 || /allerg|intoleran/.test(text);
+  const doubtful = doubtfulFoods(text);
   const mayBeAllergen = (food: string) =>
-    /^peanuts?$/.test(food) || (safetyMentioned && ONLY_ALLERGENS.test(food));
+    /^peanuts?$/.test(food) || doubtful.has(food) || (safetyMentioned && ONLY_ALLERGENS.test(food));
 
   // --- Diet ---
   s.take('(?:no|without) meat|meatless|meat free|bina meat(?: ke)?', () => setDiet('eggetarian'));
@@ -276,7 +313,7 @@ export function parseRequest(message: string): ParsedRequest {
 
   // --- Cart edits ---
   s.take(
-    `(?:make|change) (?:it|that|them)(?: to)? (${COUNT}|double)(?: (?:plates?|portions?))?`,
+    `(?:but )?(?:make|change) (?:it|that|them)(?: to)? (${COUNT}|double)(?: (?:plates?|portions?))?`,
     ([n]) => {
       out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
     },
@@ -343,7 +380,7 @@ export function parseRequest(message: string): ParsedRequest {
 
   // --- People, then dishes with an optional count: "10 paneer biryanis", "chicken biryani for two" ---
   s.take(
-    `for (${COUNT})(?: (?:people|persons?|of us|friends|guests))?|(${HINGLISH_COUNT}) (?:log|logo|logon)(?: ke liye)?`,
+    `for (${COUNT})(?! (?:${RUPEES}|k|mins?|minutes?|hours?|hrs?)(?![a-z]))(?: (?:people|persons?|of us|friends|guests))?|(${HINGLISH_COUNT}) (?:log|logo|logon)(?: ke liye)?`,
     ([en, hi]) => {
       const people = toCount(String(en ?? hi));
       if (people > MAX_PARTY) return false; // "biryani for 300" is a price
@@ -369,6 +406,8 @@ export function parseRequest(message: string): ParsedRequest {
     });
 
   out.allergens = uniqueAllergens(allergens);
-  out.uncovered = (s.text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((w) => !FILLER.has(w));
+  out.uncovered = (s.text.match(/[\p{L}\p{M}\p{N}]+|\p{Extended_Pictographic}/gu) ?? []).filter(
+    (w) => !FILLER.has(w),
+  );
   return out;
 }

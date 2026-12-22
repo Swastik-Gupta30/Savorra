@@ -1,7 +1,8 @@
 import { count, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   carts,
+  connect,
   datasetMeta,
   dishes,
   readDataset,
@@ -102,6 +103,32 @@ describe('rules the database enforces itself', () => {
         test.db.insert(userProfiles).values({ ...profile, allergens: [...profile.allergens] }),
       ),
     ).toBe('user_profiles_known_allergens');
+  });
+
+  it('survives the server closing an idle connection', async () => {
+    const [current] = (await test.db.execute(sql`SELECT current_database() AS name`)).rows;
+    const admin = connect();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await admin.db.execute(
+        sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ${current?.name}`,
+      );
+      await vi.waitFor(() => expect(log).toHaveBeenCalled());
+      expect((await test.db.execute(sql`SELECT 1 AS ok`)).rows).toEqual([{ ok: 1 }]);
+    } finally {
+      log.mockRestore();
+      await admin.close();
+    }
+  });
+
+  it('accepts any positive default budget', async () => {
+    const add = async (defaultBudgetPaise: number) =>
+      test.db
+        .insert(userProfiles)
+        .values({ userId: await newUser(), diet: 'veg', defaultBudgetPaise });
+    await add(2_000);
+    await add(6_000_000);
+    expect(await blockedBy(add(0))).toBe('user_profiles_budget_positive');
   });
 
   it('never lets a dish hide a declared allergen', async () => {

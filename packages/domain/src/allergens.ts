@@ -1,4 +1,4 @@
-import { containsPhrase, stemmedWords } from './text';
+import { cleanText, containsPhrase, stemmedWords } from './text';
 import { ALLERGENS, type Allergen } from './types';
 
 /**
@@ -7,6 +7,7 @@ import { ALLERGENS, type Allergen } from './types';
  */
 const SYNONYMS: Record<string, readonly Allergen[]> = {
   peanut: ['peanut'],
+  'peanut butter': ['peanut'],
   groundnut: ['peanut'],
   'ground nut': ['peanut'],
   moongphali: ['peanut'],
@@ -90,15 +91,22 @@ export function uniqueAllergens(...lists: (readonly Allergen[])[]): Allergen[] {
 /** Turns words such as "nuts" or "tree_nut" into canonical allergens. Never drops a term. */
 export function parseAllergens(terms: readonly string[]): AllergenSelection {
   const found: Allergen[] = [];
-  const custom = new Set<string>();
+  const custom = new Map<string, string>();
   for (const term of terms) {
-    const normalized = key(term.replaceAll('_', ' '));
+    const text = cleanText(term.replaceAll('_', ' ')).toLowerCase();
+    const normalized = key(text);
     if (normalized === '') continue;
     const known = BY_KEY.get(normalized);
-    if (known) found.push(...known);
-    else custom.add(normalized);
+    if (known) {
+      found.push(...known);
+      continue;
+    }
+    // "dairy products", "peanuts and cashews": also block every allergen the phrase mentions.
+    for (const [phrase, allergens] of BY_KEY)
+      if (` ${normalized} `.includes(` ${phrase} `)) found.push(...allergens);
+    custom.set(normalized, text);
   }
-  return { allergens: uniqueAllergens(found), customTerms: [...custom] };
+  return { allergens: uniqueAllergens(found), customTerms: [...custom.values()] };
 }
 
 /** Why a dish is unsafe: matching allergens, plus custom terms found in its name. Empty means safe. */
