@@ -165,6 +165,7 @@ const CUISINES: readonly (readonly [string, string])[] = [
 
 const COURSES: readonly (readonly [readonly Course[], string])[] = [
   [['breakfast'], 'breakfast|nashta|tiffin'],
+  [['main'], 'main course|mains'],
   [['main', 'breakfast'], 'lunch|dinner|meals?|supper'], // a dosa for dinner is normal
   [['snack'], 'snacks?|chaat'],
   [['dessert'], 'desserts?|sweets?|meetha|mithai'],

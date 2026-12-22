@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import * as schema from './schema';
 
 /** Matches docker-compose.yml. Production must set DATABASE_URL. */
@@ -13,11 +13,11 @@ export function databaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   return LOCAL_DATABASE_URL;
 }
 
-export function connect(url: string = databaseUrl()) {
-  const pool = new Pool({ connectionString: url });
+export function connect(url: string = databaseUrl(), options: PoolConfig = {}) {
+  const pool = new Pool({ ...options, connectionString: url });
   // Hosted Postgres closes idle connections when it sleeps. Unhandled, that would crash the process.
   pool.on('error', (error) => console.error('Idle database connection closed:', error.message));
-  return { db: drizzle(pool, { schema }), close: () => pool.end() };
+  return { db: drizzle(pool, { schema }), pool, close: () => pool.end() };
 }
 
 export type Database = ReturnType<typeof connect>['db'];

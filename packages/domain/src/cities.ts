@@ -1,3 +1,4 @@
+import { cleanText } from './text';
 import type { LatLng } from './types';
 
 export interface City {
@@ -17,6 +18,6 @@ export const CITIES: readonly City[] = [
 ];
 
 export function findCity(input: string): City | undefined {
-  const wanted = input.trim().toLowerCase();
+  const wanted = cleanText(input).toLowerCase();
   return CITIES.find((c) => [c.name, ...c.aliases].some((n) => n.toLowerCase() === wanted));
 }

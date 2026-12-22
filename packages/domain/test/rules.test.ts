@@ -18,6 +18,7 @@ import {
   rupeesToPaise,
   stricterDiet,
   type Diet,
+  parseDiet,
 } from '../src/index';
 
 describe('money', () => {
@@ -208,5 +209,23 @@ describe('opening hours', () => {
       false,
     );
     expect(acceptsOrders({ isOpen: true, hours: day }, { at, enforceSchedule: true })).toBe(true);
+  });
+});
+
+describe('parseDiet', () => {
+  it.each([
+    ['veg', 'veg', []],
+    ['Vegetarian', 'veg', []],
+    ['non-veg', 'nonveg', []],
+    ['non_vegetarian', 'nonveg', []],
+    ['egg', 'eggetarian', []],
+    [' JAIN ', 'jain', []],
+    ['vegan', 'veg', ['dairy', 'egg']],
+  ])('%s', (text, diet, allergens) => {
+    expect(parseDiet(text)).toEqual({ diet, allergens });
+  });
+
+  it('does not guess', () => {
+    expect(parseDiet('keto')).toBeNull();
   });
 });

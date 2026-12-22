@@ -4,6 +4,7 @@ import {
   COURSES,
   DIETS,
   MAX_QUANTITY_PER_LINE,
+  ORDER_STATUSES,
   VARIANTS,
   VEG_TYPES,
   type Acknowledgement,
@@ -62,14 +63,7 @@ export const previewStatus = pgEnum('preview_status', [
   'invalidated',
   'expired',
 ]);
-export const orderStatus = pgEnum('order_status', [
-  'PLACED',
-  'ACCEPTED',
-  'PREPARING',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'CANCELLED',
-]);
+export const orderStatus = pgEnum('order_status', ORDER_STATUSES);
 
 // ---------- Reference data ----------
 
@@ -509,6 +503,17 @@ export const guardrailEvents = pgTable(
     at: at('at').notNull().defaultNow(),
   },
   (t) => [index('guardrail_events_user_at').on(t.userId, t.at.desc())],
+);
+
+/** Request counters. They live here because serverless instances don't share memory. */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').notNull(),
+    windowStart: at('window_start').notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
 
 export const datasetMeta = pgTable('dataset_meta', {
