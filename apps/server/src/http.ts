@@ -7,7 +7,7 @@ import {
 } from '@twiggy/core';
 import { createHash, randomUUID } from 'node:crypto';
 import type { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
-import { ZodError, type z } from 'zod';
+import { ZodError, z } from 'zod';
 import type { ServerConfig } from './config';
 
 const COOKIE = 'twg_session';
@@ -16,6 +16,8 @@ const COOKIE = 'twg_session';
 export const LIMITS = {
   user: { limit: 300, windowSeconds: 60 },
   mcp: { limit: 120, windowSeconds: 60 },
+  /** Template replies cost nothing, so this only stops floods. Groq's quota has its own limits. */
+  chat: { limit: 20, windowSeconds: 60 },
   login: { limit: 10, windowSeconds: 60 },
   evalTokenPerIp: { limit: 60, windowSeconds: 60 },
   evalTokenPerDay: { limit: 2000, windowSeconds: 24 * 60 * 60 },
@@ -37,6 +39,13 @@ export const securityHeaders: RequestHandler = (_req, res, next) => {
 /** Validates input against the shared contract. Failures become VALIDATION_ERROR. */
 export const parse = <T extends z.ZodType>(schema: T, value: unknown): z.output<T> =>
   schema.parse(value ?? {});
+
+/** Another user's id, a made-up one and a malformed one all get the same answer. */
+export function uuidParam(req: Request, what: string): string {
+  const { success, data } = z.uuid().safeParse(req.params.id);
+  if (!success) throw new TwiggyError('NOT_FOUND', `You have no such ${what}.`);
+  return data;
+}
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) return next(error);

@@ -3,7 +3,9 @@ import { readConfig } from '../src/config';
 
 describe('readConfig', () => {
   it('has working defaults for local development', () => {
-    expect(readConfig({ PUBLIC_BASE_URL: '' })).toEqual({
+    const { genie, ...rest } = readConfig({ PUBLIC_BASE_URL: '' });
+    expect(genie).toMatchObject({ mcpUrl: 'http://localhost:3000/mcp', groqApiKey: null });
+    expect(rest).toEqual({
       port: 3000,
       publicUrl: 'http://localhost:3000',
       secureCookies: false,
@@ -21,6 +23,7 @@ describe('readConfig', () => {
     const env = { VERCEL: '1', VERCEL_PROJECT_PRODUCTION_URL: 'savorra.example' };
     expect(readConfig(env)).toMatchObject({
       publicUrl: 'https://savorra.example',
+      genie: { mcpUrl: 'https://savorra.example/mcp' },
       secureCookies: true,
       trustForwardedFor: true,
     });

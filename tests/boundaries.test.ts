@@ -15,7 +15,8 @@ const agent = 'packages/agent/src/x.ts';
 const oracle = 'packages/evals/src/oracle/x.ts';
 
 describe('package boundaries', () => {
-  beforeAll(() => eslint.calculateConfigForFile(agent));
+  // Loading the TypeScript rules is slow while the database tests start up next to it.
+  beforeAll(() => eslint.calculateConfigForFile(agent), 30_000);
 
   it.each([
     [agent, `import { x } from '@twiggy/db'; x();`],

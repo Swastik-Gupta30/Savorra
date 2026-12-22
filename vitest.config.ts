@@ -17,7 +17,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['tests/**/*.int.test.ts', `{apps,packages}/*/${tests}.int.test.ts`],
-          testTimeout: 15_000,
+          testTimeout: 30_000, // only to catch hangs: a laptop on battery is slow
           hookTimeout: 30_000,
         },
       },

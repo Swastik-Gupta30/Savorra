@@ -1,4 +1,5 @@
-import type { CoreConfig } from '@twiggy/core';
+import type { GenieConfig } from '@twiggy/agent';
+import type { CoreConfig, LlmLimits } from '@twiggy/core';
 import { CONFIRMATION_TTL_SECONDS } from '@twiggy/domain';
 import { z } from 'zod';
 
@@ -14,6 +15,14 @@ const environment = z.object({
   ENFORCE_SCHEDULE: flag,
   CONFIRMATION_TTL_SECONDS: z.coerce.number().int().positive().default(CONFIRMATION_TTL_SECONDS),
   EVAL_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  GROQ_API_KEY: z.string().optional(),
+  GENIE_MODEL: z.string().default('openai/gpt-oss-120b'),
+  GENIE_UNDERSTAND_MODEL: z.string().default('openai/gpt-oss-20b'),
+  GENIE_FALLBACK_MODELS: z.string().default('qwen/qwen3.8-27b'),
+  GENIE_NARRATION: z.enum(['llm', 'template']).default('llm'),
+  GENIE_DAILY_TURN_CAP: z.coerce.number().int().positive().default(60),
+  LLM_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(9),
+  LLM_RESERVE_REQUESTS: z.coerce.number().int().min(0).default(20),
 });
 
 export interface ServerConfig {
@@ -25,6 +34,11 @@ export interface ServerConfig {
   /** Vercel sets x-forwarded-for itself. Anywhere else, a client could forge it. */
   trustForwardedFor: boolean;
   core: CoreConfig;
+  genie: GenieConfig & {
+    /** Messages a day in which one user may use the language model. After that: templates. */
+    modelTurnsPerDay: number;
+    limits: LlmLimits;
+  };
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -34,9 +48,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   );
   const onVercel = e.VERCEL !== undefined;
   const vercelUrl = e.VERCEL_PROJECT_PRODUCTION_URL && `https://${e.VERCEL_PROJECT_PRODUCTION_URL}`;
+  const publicUrl = (e.PUBLIC_BASE_URL ?? vercelUrl ?? `http://localhost:${e.PORT}`).replace(
+    /\/$/,
+    '',
+  );
   return {
     port: e.PORT,
-    publicUrl: (e.PUBLIC_BASE_URL ?? vercelUrl ?? `http://localhost:${e.PORT}`).replace(/\/$/, ''),
+    publicUrl,
     secureCookies: onVercel || e.NODE_ENV === 'production',
     trustForwardedFor: onVercel,
     core: {
@@ -44,6 +62,23 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       enforceSchedule: e.ENFORCE_SCHEDULE,
       confirmationTtlSeconds: e.CONFIRMATION_TTL_SECONDS,
       evalTokenTtlDays: e.EVAL_TOKEN_TTL_DAYS,
+    },
+    genie: {
+      mcpUrl: `${publicUrl}/mcp`,
+      groqApiKey: e.GROQ_API_KEY ?? null,
+      models: {
+        main: e.GENIE_MODEL,
+        understand: e.GENIE_UNDERSTAND_MODEL,
+        fallbacks: e.GENIE_FALLBACK_MODELS.split(',').map((id) => id.trim()),
+      },
+      narration: e.GENIE_NARRATION,
+      modelTurnsPerDay: e.GENIE_DAILY_TURN_CAP,
+      limits: {
+        requestsPerMinute: e.LLM_REQUESTS_PER_MINUTE,
+        requestsPerDay: 100,
+        tokensPerMinute: 8000,
+        reservedRequests: e.LLM_RESERVE_REQUESTS,
+      },
     },
   };
 }

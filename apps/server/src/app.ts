@@ -1,7 +1,9 @@
+import { createGenie, type Genie } from '@twiggy/agent';
 import { TwiggyError, createServices } from '@twiggy/core';
 import type { Database } from '@twiggy/db';
 import express, { type Express } from 'express';
 import { createApi } from './api';
+import { createChat } from './chat';
 import type { ServerConfig } from './config';
 import { errorHandler, securityHeaders } from './http';
 import { createMcp } from './mcp';
@@ -11,9 +13,16 @@ export interface AppDeps {
   config: ServerConfig;
   /** Tests pass their own clock. */
   now?: () => Date;
+  /** Tests pass one with scripted language models. */
+  genie?: Genie;
 }
 
-export function createApp({ db, config, now = () => new Date() }: AppDeps): Express {
+export function createApp({
+  db,
+  config,
+  now = () => new Date(),
+  genie = createGenie(config.genie),
+}: AppDeps): Express {
   const services = createServices({ db, now, config: config.core });
   const app = express();
   app.disable('x-powered-by');
@@ -31,7 +40,12 @@ export function createApp({ db, config, now = () => new Date() }: AppDeps): Expr
 
   // Any content type is read as JSON. Ignoring a body sent without the header would silently
   // drop what was in it, such as an allergy.
-  app.use('/api', express.json({ limit: '32kb', type: () => true }), createApi(services, config));
+  app.use(
+    '/api',
+    express.json({ limit: '32kb', type: () => true }),
+    createApi(services, config),
+    createChat(services, config, genie),
+  );
 
   app.use('/mcp', createMcp(services, config));
 

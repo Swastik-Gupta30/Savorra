@@ -1,4 +1,4 @@
-import { TwiggyError, type Services } from '@twiggy/core';
+import { type Services } from '@twiggy/core';
 import {
   addToCartInput,
   addressInput,
@@ -21,7 +21,7 @@ import {
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { ServerConfig } from './config';
-import { LIMITS, assertSameOrigin, createAuth, parse, readCookie } from './http';
+import { LIMITS, assertSameOrigin, createAuth, parse, readCookie, uuidParam } from './http';
 
 const eventsQuery = z.object({ limit: z.int().min(1).max(100).default(20) });
 
@@ -39,13 +39,6 @@ function query(req: Request): Record<string, unknown> {
     else out[key] = Number(text);
   }
   return out;
-}
-
-/** Another user's id, a made-up one and a malformed one all get the same answer. */
-function uuidParam(req: Request, what: string): string {
-  const { success, data } = z.uuid().safeParse(req.params.id);
-  if (!success) throw new TwiggyError('NOT_FOUND', `You have no such ${what}.`);
-  return data;
 }
 
 export function createApi(services: Services, config: ServerConfig): Router {

@@ -4,6 +4,11 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { readDataset, seedCatalog } from '@twiggy/db';
 import { createTestDatabase } from '@twiggy/db/testing';
+import { createGenie, type GenieMessage } from '@twiggy/agent';
+import type { ChatData, ChatMessage } from '@twiggy/schemas';
+import type { LanguageModel } from 'ai';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request, { type Agent, type Test } from 'supertest';
 import { createApp } from '../src/app';
@@ -11,15 +16,48 @@ import { readConfig } from '../src/config';
 
 export const ORIGIN = 'http://app.test';
 
+export interface AppOptions {
+  /** Genie's language models, by id. Without one Genie works from its parser and templates. */
+  model?: (id: string) => LanguageModel;
+  narration?: 'llm' | 'template';
+}
+
+/** What Genie sent back for one message. */
+export interface GenieReply {
+  conversationId: string;
+  text: string;
+  /** The tools it called, in order. */
+  tools: string[];
+  calls: { toolName: string; input: Record<string, unknown>; output?: unknown }[];
+  policy: ChatData['policy'];
+  cart?: ChatData['cart'];
+  preview?: ChatData['preview'];
+  order?: ChatData['order'];
+  options: ChatData['options']['options'];
+  degraded: boolean;
+  error: string | null;
+}
+
 /** The real app on a database of its own. */
-export async function startApp() {
+export async function startApp({ model, narration = 'template' }: AppOptions = {}) {
   const { db, drop } = await createTestDatabase();
   await seedCatalog(db, await readDataset());
   let time = Date.parse('2026-12-23T08:00:00Z');
-  const config = { ...readConfig({}), trustForwardedFor: true };
-  const app = createApp({ db, config, now: () => new Date(time) });
-  const server = app.listen(0);
+  const server = createServer().listen(0);
   const mcpUrl = `http://localhost:${(server.address() as AddressInfo).port}/mcp`;
+  const base = readConfig({});
+  const config = {
+    ...base,
+    trustForwardedFor: true,
+    genie: { ...base.genie, mcpUrl, narration },
+  };
+  const app = createApp({
+    db,
+    config,
+    now: () => new Date(time),
+    genie: createGenie(config.genie, model ?? null),
+  });
+  server.on('request', app);
   const clients: Client[] = [];
   let address = 0;
 
@@ -119,6 +157,78 @@ export async function startApp() {
         .expect(201);
       return agent;
     },
+    /**
+     * A new user in the web app, chatting with Genie. Signing up hashes a password, which is slow
+     * on purpose, so this turns an evaluation token into a browser session instead.
+     */
+    async genie(profile: GenieUser = {}) {
+      const key = await token(profile);
+      const digest = createHash('sha256').update(key).digest();
+      await db.$client.query("UPDATE auth_tokens SET kind = 'session' WHERE token_hash = $1", [
+        digest,
+      ]);
+      const browser = request
+        .agent(app)
+        .set({ Origin: ORIGIN, Host: 'app.test', Cookie: `twg_session=${key}` });
+      return {
+        browser,
+        say: chatWith(browser),
+        orders: async () => (await browser.get('/api/orders').expect(200)).body.orders,
+        cart: async () => (await browser.get('/api/cart').expect(200)).body,
+      };
+    },
+  };
+}
+
+export interface GenieUser {
+  city?: string;
+  diet?: string;
+  allergens?: string[];
+  budget?: number;
+}
+
+/** A chat with Genie. Each call sends one message and collects the streamed answer. */
+export function chatWith(browser: Agent) {
+  let conversation: string | undefined;
+  return async (message: string | ChatMessage): Promise<GenieReply> => {
+    const res = await browser
+      .post('/api/chat')
+      .send({
+        conversation_id: conversation,
+        message: typeof message === 'string' ? { text: message } : message,
+      })
+      .expect(200);
+    const chunks = res.text
+      .split('\n\n')
+      .filter((line) => line.startsWith('data: {'))
+      .map((line) => JSON.parse(line.slice(6)));
+    const of = (type: string) => chunks.filter((c) => c.type === type);
+    const last = (kind: string) => of(`data-${kind}`).at(-1)?.data;
+    const outputs = new Map(of('tool-output-available').map((c) => [c.toolCallId, c.output]));
+    const calls = of('tool-input-available').map((c) => ({
+      toolName: c.toolName,
+      input: c.input,
+      output: outputs.get(c.toolCallId),
+    }));
+    const { conversation_id } = of('start')[0].messageMetadata as GenieMessage['metadata'] & {
+      conversation_id: string;
+    };
+    conversation = conversation_id;
+    return {
+      conversationId: conversation_id,
+      text: of('text-delta')
+        .map((c) => c.delta)
+        .join(''),
+      tools: calls.map((c) => c.toolName),
+      calls,
+      policy: last('policy'),
+      cart: last('cart'),
+      preview: last('preview'),
+      order: last('order'),
+      options: last('options')?.options ?? [],
+      degraded: last('quota') !== undefined,
+      error: of('error')[0]?.errorText ?? null,
+    };
   };
 }
 export type TestApp = Awaited<ReturnType<typeof startApp>>;
