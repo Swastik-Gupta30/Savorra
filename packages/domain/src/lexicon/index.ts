@@ -13,6 +13,11 @@ import {
   toCount,
 } from './vocabulary';
 
+export { parseAllergens } from '../allergens';
+export { stricterDiet } from '../diet';
+export { stemmedWords } from '../text';
+export type { Allergen, Course, Diet } from '../types';
+
 export interface DishRequest {
   query: string;
   quantity: number | null;
@@ -20,7 +25,7 @@ export interface DishRequest {
 
 export type CartEdit =
   | { op: 'set_quantity'; quantity: number }
-  | { op: 'increment'; quantity: number }
+  | { op: 'increment'; quantity: number; target?: string }
   | { op: 'add'; target: string; quantity: number }
   | { op: 'remove'; target: string }
   | { op: 'swap'; target: string };
@@ -78,7 +83,8 @@ class Scanner {
 
 const FRIENDLY_EMOJI = /[🙏👍👌😊🙂😋🤤😀😄😁😍❤]|[\u{1f3fb}-\u{1f3ff}]/gu;
 
-function normalize(message: string): string {
+/** The message in the plain form the rules below expect. */
+export function normalizeRequest(message: string): string {
   return cleanText(message)
     .replace(FRIENDLY_EMOJI, ' ')
     .toLowerCase()
@@ -100,7 +106,7 @@ const CONFIRM =
 const REJECT =
   'no|nope|nah|wait|stop|cancel|cancel it|cancel that|dont|do not|not now|never mind|nevermind|' +
   'nahi|nahin|mat karo|ruko|rehne do';
-const POLITE = 'please|pls|plz|ji|thanks|thank you|genie|now';
+const POLITE = 'please|pls|plz|ji|thanks|thank you|genie|now|bhai|yaar|boss';
 
 /** A yes or no only counts when nothing else was said. "Yes, but make it two" is not a yes. */
 function parseReply(text: string): ParsedRequest['reply'] {
@@ -116,7 +122,7 @@ function parseReply(text: string): ParsedRequest['reply'] {
 const RUPEES = '(?:rs\\.?|inr|rupees?|rupaye|bucks)';
 const AMOUNT = `(?:${RUPEES}\\s*)?(\\d+(?:\\.\\d+)?)\\s*(k)?(?:\\s*${RUPEES})?`;
 const FOOD_RUN = `${FOOD_WORD}(?: ${FOOD_WORD})*`;
-const TARGET = `(?:the |my |that )?(${FOOD_RUN}|it)`;
+const TARGET = `(?:the |my |that )?(${FOOD_RUN}|desserts?|snacks?|main course|breakfast|it)`;
 
 // "nuts, eggs and milk". An item can't run into a dish name: "no egg fried rice" is ambiguous.
 const ITEM = `${ALLERGEN_TERM}(?! ${FOOD_WORD}(?![a-z]))`;
@@ -182,7 +188,7 @@ const ORDINALS: Readonly<Record<string, number>> = {
 };
 
 export function parseRequest(message: string): ParsedRequest {
-  const text = normalize(message);
+  const text = normalizeRequest(message);
   const s = new Scanner(text);
   const allergens: Allergen[] = [];
   const out: ParsedRequest = {
@@ -305,7 +311,7 @@ export function parseRequest(message: string): ParsedRequest {
       out.command = 'track';
     },
   );
-  s.take('cancel (?:my|the) (?:last )?order|order cancel kar(?:o| do)', () => {
+  s.take('cancel (?:my|the) (?:last )?order|(?:order )?cancel kar(?:o| do| dijiye)', () => {
     out.command = 'cancel_order';
   });
   s.take('(?:my |the )?usual|same (?:as|like) last time|same again|wahi wala', () => {
@@ -319,15 +325,24 @@ export function parseRequest(message: string): ParsedRequest {
       out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
     },
   );
+  s.take(`(${COUNT}) of (?:them|those|these|it)`, ([n]) => {
+    out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
+  });
   s.take(`(${HINGLISH_COUNT}) (?:kar do|kardo|kar dena)`, ([n]) => {
     out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
+  });
+  s.take(`(?:add )?(?:(${COUNT}) more|another|ek aur) (${FOOD_RUN})`, ([n, target]) => {
+    out.edits.push({ op: 'increment', quantity: n ? toCount(n) : 1, target: String(target) });
   });
   s.take(`(?:add )?(${COUNT}) more|ek aur`, ([n]) => {
     out.edits.push({ op: 'increment', quantity: n ? toCount(n) : 1 });
   });
-  s.take(`(?:swap|replace|change|exchange) ${TARGET}(?= (?:for|with|to|by) )`, ([target]) => {
-    out.edits.push({ op: 'swap', target: String(target) });
-  });
+  s.take(
+    `(?:swap|replace|change|exchange) ${TARGET}(?= (?:for|with|to|by) |\\s*(?:[,.!?¦]|$))`,
+    ([target]) => {
+      out.edits.push({ op: 'swap', target: String(target) });
+    },
+  );
   s.take(
     `(?:remove|drop|delete|take out) ${TARGET}|${TARGET} (?:hata do|hatao|nikal do)`,
     ([a, b]) => {
@@ -389,15 +404,17 @@ export function parseRequest(message: string): ParsedRequest {
     },
   );
   s.take('for (?:the |my )?(?:office|team|party|family)', () => {});
+  // "Do" is two in Hindi, but not in "can you do biryani".
+  const count = `${COUNT}|(?<!(?:you|we|i|us|lets|to|can) )${HINGLISH_COUNT}|a dozen|a couple of`;
   s.take(
-    `(?<!not (?:an? )?)(?:(${COUNT}|a dozen|a couple of) (?:x |(?:plates?|portions?) (?:of )?)?)?(${FOOD_RUN})`,
-    ([count, run]) => {
+    `(?<!not (?:an? )?)(?:(${count}) (?:x |(?:plates?|portions?) (?:of )?)?)?(${FOOD_RUN})`,
+    ([n, run]) => {
       const query = String(run);
       if (query === 'veg') setDiet('veg');
       else if (query === 'chaat') out.courses.push('snack');
       else if (ONLY_VARIANTS.test(query)) return false;
       else if (mayBeAllergen(query)) return false;
-      else out.dishes.push({ query, quantity: count ? toCount(count) : null });
+      else out.dishes.push({ query, quantity: n ? toCount(n) : null });
     },
   );
 

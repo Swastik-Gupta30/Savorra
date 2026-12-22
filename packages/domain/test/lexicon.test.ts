@@ -170,6 +170,11 @@ describe('cart edits and commands', () => {
     ['do kar do', { edits: [{ op: 'set_quantity', quantity: 2 }] }],
     ['one more', { edits: [{ op: 'increment', quantity: 1 }] }],
     ['ek aur', { edits: [{ op: 'increment', quantity: 1 }] }],
+    ['2 of them', { edits: [{ op: 'set_quantity', quantity: 2 }] }],
+    ['another idli', { edits: [{ op: 'increment', quantity: 1, target: 'idli' }] }],
+    ['add 2 more idli', { edits: [{ op: 'increment', quantity: 2, target: 'idli' }] }],
+    ['swap the paneer', { edits: [{ op: 'swap', target: 'paneer' }] }],
+    ['remove the dessert', { edits: [{ op: 'remove', target: 'dessert' }] }],
     ['remove the jeera rice', { edits: [{ op: 'remove', target: 'jeera rice' }] }],
     ['jeera rice hata do', { edits: [{ op: 'remove', target: 'jeera rice' }] }],
     ['add 2 gulab jamun', { edits: [{ op: 'add', target: 'gulab jamun', quantity: 2 }] }],
@@ -189,6 +194,9 @@ describe('cart edits and commands', () => {
     ['my usual', { command: 'usual' }],
     ['where is my order?', { command: 'track' }],
     ['cancel my order', { command: 'cancel_order' }],
+    ['cancel karo', { command: 'cancel_order' }],
+    ['do gulab jamun', dish('gulab jamun', 2)],
+    ['can you do gulab jamun', dish('gulab jamun')],
   ])('%s', understands);
 });
 
@@ -198,6 +206,7 @@ describe('yes and no', () => {
     'Yes please!',
     'ok, place it',
     'haan ji',
+    'haan bhai',
     'theek hai, kar do',
     'go ahead',
     'sure thanks',
