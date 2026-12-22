@@ -192,6 +192,9 @@ catalogs:
     typescript:
       specifier: 6.0.3
       version: 6.0.3
+    vite:
+      specifier: 8.4.5
+      version: 8.4.5
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -221,12 +224,18 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
+      axe-core:
+        specifier: 4.14.0
+        version: 4.14.0
       eslint:
         specifier: 10.17.0
         version: 10.17.0
       globals:
         specifier: 17.15.0
         version: 17.15.0
+      playwright-core:
+        specifier: 1.66.0
+        version: 1.66.0
       prettier:
         specifier: 3.10.3
         version: 3.10.3
@@ -236,6 +245,9 @@ importers:
       typescript-eslint:
         specifier: 8.76.0
         version: 8.76.0(eslint@10.17.0)(typescript@6.0.3)
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
@@ -294,6 +306,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/anek-latin':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/rozha-one':
+        specifier: 5.3.1
+        version: 5.3.1
       '@twiggy/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -314,7 +332,7 @@ importers:
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
       vite:
-        specifier: 8.4.5
+        specifier: 'catalog:'
         version: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
 
   packages/agent:
@@ -956,6 +974,12 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
+  '@fontsource-variable/anek-latin@5.3.1':
+    resolution: {integrity: sha512-lDmFd9E4p4hd9d7gB/2MTGTHrXElLiT/uJQ/tVaBCGjA7A95l00i3DusqIStikvd+f7+J3cvwIMEwa1JXT51Yw==}
+
+  '@fontsource/rozha-one@5.3.1':
+    resolution: {integrity: sha512-r/0oh9jWiMxhejII9XroyCoS+PohcLR21nXoRtxmvOKHIZhJa2LgAtcfVsxLHVPSSr1t/M94MV3Y7ZovjFDkZA==}
+
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
@@ -1388,6 +1412,10 @@ packages:
 
   asynckit@0.4.0:
     resolution: {integrity: sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==}
+
+  axe-core@4.14.0:
+    resolution: {integrity: sha512-9WTZxEjsZ7b13TH8JPmbV2z8CHbl80/2hm3XPEG4JgNdQLK81IBRXmSxHfMAOkSqQeRxT/0dwNDz2GOm3zzpcQ==}
+    engines: {node: '>=4'}
 
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
@@ -2173,6 +2201,11 @@ packages:
     resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
     engines: {node: '>=16.20.0'}
 
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2849,6 +2882,10 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
+  '@fontsource-variable/anek-latin@5.3.1': {}
+
+  '@fontsource/rozha-one@5.3.1': {}
+
   '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:
       hono: 4.13.27
@@ -3263,6 +3300,8 @@ snapshots:
       js-tokens: 10.0.3
 
   asynckit@0.4.0: {}
+
+  axe-core@4.14.0: {}
 
   balanced-match@4.0.4: {}
 
@@ -3985,6 +4024,8 @@ snapshots:
   picomatch@4.0.7: {}
 
   pkce-challenge@5.0.2: {}
+
+  playwright-core@1.66.0: {}
 
   postcss@8.5.35:
     dependencies:

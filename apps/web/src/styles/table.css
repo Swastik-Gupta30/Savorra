@@ -1,0 +1,356 @@
+/* The main screen: the chat on the page, the cart on kraft paper beside it. */
+.table {
+  --column: 900px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 31vw, 460px);
+  height: calc(100dvh - var(--masthead));
+}
+.table-chat {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.table-bar {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding: 10px var(--gutter) 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.table-bar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.table-bar button:hover {
+  color: var(--ink);
+}
+.table-scroll {
+  min-height: 0;
+  padding: 0 var(--gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+  mask: linear-gradient(#000 calc(100% - 28px), transparent);
+}
+.table-scroll > * {
+  max-width: var(--column);
+  margin-inline: auto;
+}
+.table-dock {
+  padding: 0 var(--gutter) 20px;
+}
+.table-dock > * {
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
+}
+.table-cart {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  background: var(--kraft) url('./grain.webp');
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  border: 1.5px solid var(--ink);
+  background: var(--sheet);
+  transition: border-color 0.2s;
+}
+.composer:focus-within {
+  border-color: var(--chilli);
+  box-shadow: inset 0 0 0 1.5px var(--chilli); /* twice as thick: the colour alone is easy to miss */
+}
+.composer textarea {
+  max-height: 180px;
+  padding: 17px 8px 13px 20px;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  resize: none;
+}
+.composer button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 5px;
+  background: var(--chilli);
+  color: #fff;
+  transition: background-color 0.2s;
+}
+.composer button:hover:not(:disabled) {
+  background: var(--chilli-deep);
+}
+.composer button:disabled {
+  background: var(--line);
+  color: var(--ink-soft);
+}
+
+/* An empty chat */
+.opening {
+  padding: clamp(20px, 5vh, 56px) 0 40px;
+}
+.opening h1 {
+  font-size: clamp(2.75rem, 5.4vw, 5rem);
+  line-height: 0.96;
+}
+.opening-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin-top: 24px;
+}
+.opening-asks button {
+  padding: 6px 0;
+  border-bottom: 1.5px solid var(--line-strong);
+  font-size: 1.125rem;
+  font-weight: 500;
+  transition: border-color 0.2s;
+}
+.opening-asks button:hover {
+  border-color: var(--chilli);
+}
+.nearby {
+  margin-top: clamp(36px, 7vh, 64px);
+}
+.nearby h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin-bottom: 18px;
+  font-size: 1.625rem;
+}
+.nearby h2 small {
+  font-family: var(--text);
+  letter-spacing: 0;
+}
+.nearby-dishes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 28px 14px;
+}
+.nearby-dishes li {
+  grid-column: span 2;
+}
+.nearby-dishes li:nth-child(1) {
+  grid-column: span 4;
+}
+.nearby-dishes .photo {
+  height: 170px;
+}
+.nearby-dishes li:nth-child(-n + 2) .photo {
+  height: clamp(170px, 26vh, 300px);
+}
+.nearby-about {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 10px;
+  padding-top: 10px;
+}
+.nearby-about h3 {
+  font: 600 1.0625rem/1.3 var(--text);
+  letter-spacing: 0;
+}
+.nearby-about h3 .vegmark {
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+.nearby-about > p {
+  grid-column: 1;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.nearby-about .money {
+  grid-column: 1;
+}
+.add {
+  grid-row: 1 / 4;
+  grid-column: 2;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--ink);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.add:hover:not(:disabled),
+.add.is-added {
+  background: var(--ink);
+  color: var(--paper);
+}
+.add.is-added .icon {
+  animation: pop 0.4s var(--spring);
+}
+@keyframes pop {
+  from {
+    transform: scale(0.2);
+  }
+}
+
+/* The cart on a phone: a bar above the composer that opens a sheet */
+.cart-bar {
+  display: none;
+}
+.cart-sheet {
+  width: 100%;
+  max-width: 560px;
+  height: min(88dvh, 860px);
+  margin: auto auto 0;
+  background: var(--kraft) url('./grain.webp');
+}
+.cart-sheet[open] {
+  animation: sheet 0.4s var(--out);
+}
+@keyframes sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+.sheet-close {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+  background: var(--kraft);
+}
+
+.drawer {
+  width: min(420px, 100vw);
+  height: 100dvh;
+  margin: 0;
+  padding: 24px;
+}
+.drawer[open] {
+  animation: drawer 0.35s var(--out);
+}
+@keyframes drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.drawer header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.drawer h2 {
+  font-size: 1.875rem;
+}
+.drawer header button {
+  padding: 10px;
+}
+.chats {
+  margin-bottom: 28px;
+  border-top: 1px solid var(--line);
+}
+.chats li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.chats li > button:first-child {
+  min-width: 0;
+  padding: 12px 8px 12px 0;
+  overflow-wrap: anywhere;
+}
+.chats li > button:first-child:hover,
+.chats [aria-current] {
+  color: var(--chilli-deep);
+}
+.chats li > button:last-child {
+  padding: 12px;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 980px) {
+  .table {
+    grid-template-columns: 1fr;
+  }
+  .table-cart {
+    display: none;
+  }
+  .cart-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    background: var(--ink);
+    color: var(--paper);
+    animation: rise 0.35s var(--out);
+  }
+  .cart-bar-photos {
+    display: flex;
+  }
+  .cart-bar-photos .photo {
+    width: 44px;
+    height: 44px;
+  }
+  .cart-bar-photos .photo + .photo {
+    margin-left: -18px;
+  }
+  .cart-bar-what {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .cart-bar small {
+    overflow: hidden;
+    color: #cdbfae;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cart-bar .money {
+    animation: tick 0.3s var(--out);
+  }
+  .cart-bar .icon {
+    transform: rotate(180deg);
+  }
+  .table-dock {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .nearby-dishes {
+    grid-template-columns: 1fr 1fr;
+  }
+  .nearby-dishes li {
+    grid-column: span 1;
+  }
+  .nearby-dishes li:nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  .nearby-dishes li:nth-child(n) .photo {
+    height: 150px;
+  }
+  .nearby-dishes li:nth-child(1) .photo {
+    height: 220px;
+  }
+}

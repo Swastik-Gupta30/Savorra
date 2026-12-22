@@ -7,6 +7,7 @@ catalog:
   drizzle-orm: 0.45.4
   # typescript-eslint supports TypeScript < 6.1, so 7.x has to wait.
   typescript: 6.0.3
+  vite: 8.4.5
   vitest: 5.1.2
   zod: 4.6.7
 

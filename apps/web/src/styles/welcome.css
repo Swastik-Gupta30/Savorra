@@ -1,0 +1,210 @@
+.welcome-bar,
+.welcome-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px var(--gutter);
+}
+.welcome-bar a {
+  font-weight: 600;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(24px, 4vw, 64px);
+  padding-left: var(--gutter);
+}
+.hero-words {
+  padding: 24px 0 clamp(24px, 6vh, 72px);
+}
+.hero h1 {
+  margin-left: -0.04em;
+  font-size: clamp(3.25rem, 8.4vw, 8rem);
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+}
+.hero .lead {
+  margin: 28px 0 32px;
+  max-width: 27em;
+}
+.hero-photos {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  grid-template-rows: 1.35fr 1fr;
+  gap: 10px;
+  height: min(78vh, 760px);
+}
+.hero-photos .photo {
+  min-height: 0;
+  animation: unveil 1s var(--out) backwards;
+}
+.hero-photos .photo:first-child {
+  grid-column: 1 / -1;
+}
+.hero-photos .photo:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.hero-photos .photo:nth-child(3) {
+  animation-delay: 0.22s;
+}
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.exchange {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 40px clamp(24px, 4vw, 64px);
+  align-items: start;
+  padding: clamp(64px, 12vw, 144px) 0 clamp(64px, 12vw, 144px) var(--gutter);
+}
+.exchange-reply {
+  max-width: 28em;
+  padding-top: 8px;
+  color: var(--ink-soft);
+  font-size: 1.1875rem;
+}
+.asked {
+  font: 400 clamp(1.625rem, 3vw, 2.5rem) / 1.12 var(--display);
+  text-wrap: balance;
+}
+.anywhere {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 24px clamp(24px, 4vw, 64px);
+  align-items: end;
+  padding: clamp(48px, 8vw, 96px) 0 clamp(48px, 8vw, 96px) var(--gutter);
+  background: var(--ink);
+  color: var(--paper);
+}
+.anywhere h2 {
+  font-size: clamp(2rem, 4vw, 3.25rem);
+}
+.anywhere p {
+  max-width: 28em;
+  color: #d8cbb9;
+  font-size: 1.1875rem;
+}
+.welcome-foot {
+  flex-wrap: wrap;
+  color: var(--ink-soft);
+}
+
+/* Log in and sign up: a photo on one side, one question on the other */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 100dvh;
+}
+.split-photo {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.split-photo .photo {
+  animation: unveil 0.8s var(--out);
+}
+.split-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 7vh, 72px);
+  padding: 18px clamp(20px, 6vw, 96px) 64px;
+}
+.split-form a:has(.wordmark) {
+  align-self: start;
+  text-decoration: none;
+}
+.split-form h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+}
+.split-form form {
+  display: grid;
+  gap: 24px;
+  max-width: 520px;
+}
+.split-form form .button-big {
+  justify-self: start;
+}
+.split-form header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.onboarding-progress {
+  font-size: 2.75rem;
+  color: var(--chilli);
+}
+.onboarding-step {
+  display: grid;
+  gap: 24px;
+  max-width: 620px;
+  animation: settle 0.5s var(--out);
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.onboarding-step .lead {
+  margin-top: -8px;
+}
+.onboarding-step > .button-big {
+  justify-self: start;
+}
+.onboarding-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  margin-bottom: -8px;
+  padding: 6px 0;
+  color: var(--ink-soft);
+}
+.onboarding-back:hover {
+  color: var(--ink);
+}
+.onboarding-login {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+  .hero-words {
+    padding: 20px var(--gutter) 0;
+  }
+  .hero-photos {
+    height: 440px;
+  }
+  .exchange,
+  .anywhere {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .exchange .asked:not(:first-child) {
+    margin-top: 36px;
+  }
+  .split {
+    display: block;
+  }
+  .split-photo {
+    position: static;
+    height: 22vh;
+  }
+  .split-form {
+    gap: 24px;
+  }
+  .onboarding-step > .button-big,
+  .split-form form .button-big {
+    justify-self: stretch;
+  }
+}

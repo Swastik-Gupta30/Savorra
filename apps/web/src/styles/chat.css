@@ -1,0 +1,494 @@
+/* An interview, not bubbles: the question in display type, the answer below it. A stem runs down
+   the left, and each thing Genie does grows a leaf on it. */
+.conversation {
+  padding: 12px 0 24px;
+}
+.turn {
+  scroll-margin-top: 12px;
+}
+.turn + .turn {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+/* Leaves room for the answer to grow into. */
+.turn:last-of-type {
+  min-height: calc(100dvh - var(--masthead) - 190px);
+}
+.turn .asked {
+  font-size: clamp(1.625rem, 2.6vw, 2.25rem);
+  overflow-wrap: anywhere;
+  animation: settle 0.4s var(--out);
+}
+.answer {
+  display: grid;
+  gap: 22px;
+  margin-top: 20px;
+}
+.reply {
+  display: grid;
+  gap: 8px;
+  max-width: 38em;
+  font-size: 1.1875rem;
+}
+.reply strong {
+  font-weight: 650;
+}
+.word {
+  animation: word 0.35s backwards;
+}
+@keyframes word {
+  from {
+    opacity: 0;
+  }
+}
+.reply-note {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.timeline ol {
+  position: relative;
+  display: grid;
+  gap: 2px;
+}
+.step {
+  position: relative;
+  padding-left: 58px;
+  animation: settle 0.35s var(--out);
+}
+/* Each step draws its own piece of the stem, so it grows as steps arrive. */
+.step::before {
+  position: absolute;
+  top: 0;
+  bottom: -2px;
+  left: 27px;
+  width: 1.6px;
+  background: var(--ink);
+  content: '';
+  transform-origin: top;
+  animation: grow 0.45s var(--out);
+}
+.step:last-child::before {
+  bottom: calc(100% - 26px);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.step-leaf {
+  position: absolute;
+  top: 9px;
+  left: 28px;
+  width: 25px;
+  color: var(--ink);
+  transform-origin: 0 50%;
+}
+.step-leaf svg {
+  overflow: visible;
+  transform-origin: 4% 50%;
+  animation: unfurl 0.55s var(--spring) 0.12s backwards;
+}
+.step-leaf-right {
+  transform: rotate(-24deg);
+}
+.step-leaf-left {
+  transform: rotate(204deg);
+}
+@keyframes unfurl {
+  from {
+    transform: scale(0);
+  }
+}
+.is-running .step-leaf,
+.is-thinking .step-leaf {
+  color: var(--chilli);
+}
+.is-running .leaf-blade,
+.is-thinking .leaf-blade {
+  fill: var(--chilli-wash);
+  stroke: var(--chilli);
+  stroke-width: 1.4;
+  animation: breathe 1s infinite alternate ease-in-out;
+}
+@keyframes breathe {
+  to {
+    fill: var(--chilli);
+  }
+}
+.is-refused .leaf-blade {
+  fill: var(--paper);
+  stroke: var(--chilli);
+  stroke-width: 1.6;
+}
+.is-refused .step-result {
+  color: var(--chilli-deep);
+}
+.is-thinking {
+  padding-block: 7px;
+}
+.step summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 14px;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 6px 0;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+.step summary::-webkit-details-marker {
+  display: none;
+}
+.step-title {
+  font-weight: 600;
+}
+.step-ms {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.step summary .icon {
+  align-self: center;
+  color: var(--ink-soft);
+  transition: transform 0.25s var(--out);
+}
+.step details[open] summary .icon {
+  transform: rotate(180deg);
+}
+.step summary:hover .step-title {
+  text-decoration: underline;
+  text-decoration-color: var(--chilli);
+  text-underline-offset: 0.25em;
+}
+.step-result {
+  grid-column: 1;
+  color: var(--ink-soft);
+}
+.step-raw {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 4px 0 14px;
+  padding: 14px 16px;
+  background: var(--kraft);
+  font-size: 0.9375rem;
+}
+.step-raw dt {
+  font-weight: 600;
+}
+.step-raw code,
+.tokens code {
+  font: 0.8125rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.timeline-total,
+.timeline-more {
+  padding: 4px 0 0 58px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.timeline-more {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* Choices */
+.options h4 {
+  margin-bottom: 8px;
+}
+.options-dishes {
+  border-top: 1px solid var(--line);
+}
+.options-dishes button {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 16px;
+  width: 100%;
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--line);
+  transition:
+    background-color 0.2s,
+    padding 0.3s var(--out);
+}
+.options-dishes button:hover:not(:disabled) {
+  padding-left: 8px;
+  background: var(--kraft);
+}
+.options-dishes .photo {
+  grid-row: 1 / 3;
+  height: 52px;
+}
+.option-dish {
+  align-self: end;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.option-place {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.options-dishes .money {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  font-weight: 600;
+}
+.options-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.options-words button {
+  min-height: 44px;
+  padding: 8px 18px 7px;
+  border: 1.5px solid var(--ink);
+  font-weight: 500;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.options-words button:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+.options button:disabled {
+  opacity: 0.55;
+}
+
+/* The order card: a bill you can say yes to. Its lower edge is torn off the pad. */
+.order-card {
+  filter: drop-shadow(0 1px 1px rgb(92 64 34 / 28%)) drop-shadow(0 14px 22px rgb(92 64 34 / 13%));
+  animation: settle 0.5s var(--out);
+}
+.order-paper {
+  --tooth: 9px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  background: var(--sheet);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 0.5px) no-repeat,
+    linear-gradient(to bottom right, #000 50%, #0000 51%) 0 100% / var(--tooth) var(--tooth)
+      repeat-x;
+}
+.order-words {
+  padding-inline: clamp(18px, 3vw, 30px);
+}
+.order-photos {
+  position: relative;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px;
+  contain: size;
+}
+.order-photos .photo {
+  min-width: 0;
+  animation: unveil 0.8s var(--out);
+}
+.order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 24px;
+  padding: 22px 0 14px;
+}
+.order-head h3 {
+  font-size: clamp(1.75rem, 2.6vw, 2rem);
+}
+.order-head p {
+  color: var(--ink-soft);
+}
+.order-eta {
+  flex: none;
+  max-width: 46%;
+  text-align: right;
+}
+.order-eta strong {
+  display: block;
+  font: 400 clamp(1.75rem, 3vw, 2.25rem) / 1.05 var(--display);
+}
+.order-eta span {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.order-items {
+  border-top: 1px solid var(--line);
+}
+.order-items li {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.order-items .vegmark {
+  transform: translateY(2px);
+}
+.order-item-name {
+  font-weight: 600;
+}
+.order-item-name small {
+  font-weight: 400;
+}
+
+.bill {
+  padding: 12px 0 14px;
+}
+.bill > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--ink-soft);
+}
+.bill .bill-total {
+  align-items: baseline;
+  margin-top: 6px;
+  color: var(--ink);
+  font: 400 2rem/1.2 var(--display);
+}
+.bill-total dd {
+  animation: tick 0.35s var(--out);
+}
+
+.order-checks {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.order-checks ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+.order-checks li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 9px;
+  line-height: 1.4;
+  animation: settle 0.4s var(--out) backwards;
+}
+.order-checks li:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.order-checks li:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.order-checks li:nth-child(4) {
+  animation-delay: 0.24s;
+}
+.order-checks li:nth-child(n + 5) {
+  animation-delay: 0.32s;
+}
+.order-checks .icon {
+  margin-top: 3px;
+}
+.order-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px 22px;
+  padding: 10px 0 26px;
+}
+.order-actions .needs-you {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 10px 14px;
+  background: var(--chilli-wash);
+  color: var(--chilli-deep);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.needs-you li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 9px;
+}
+.needs-you .icon {
+  margin-top: 3px;
+}
+.order-actions p {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.order-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.order-past .photo {
+  width: 52px;
+  height: 52px;
+  filter: grayscale(1);
+}
+.order-past p {
+  flex: 1 1 220px;
+  line-height: 1.35;
+}
+.order-past strong {
+  display: block;
+  font-weight: 600;
+}
+.order-past span {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .turn:last-of-type {
+    min-height: calc(100dvh - var(--masthead) - 210px);
+  }
+  .step,
+  .is-thinking {
+    padding-left: 46px;
+  }
+  .step::before {
+    left: 20px;
+  }
+  .step-leaf {
+    left: 21px;
+    width: 21px;
+  }
+  .timeline-total,
+  .timeline-more {
+    padding-left: 46px;
+  }
+  .order-paper {
+    grid-template-columns: 1fr;
+  }
+  .order-photos {
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    height: 170px;
+  }
+  .order-head h3 {
+    font-size: 1.5rem;
+  }
+  /* The button stays in reach while the bill scrolls behind it. */
+  .order-actions {
+    position: sticky;
+    bottom: 0;
+    grid-auto-flow: dense;
+    margin-inline: -8px;
+    padding: 12px 8px 30px;
+    border-top: 1px solid var(--line);
+    background: var(--sheet);
+  }
+  .order-actions .button-big {
+    grid-column: 1 / -1;
+  }
+  .order-actions p {
+    grid-column: 1;
+  }
+  .order-actions .button-quiet {
+    grid-column: 2;
+  }
+}
