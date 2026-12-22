@@ -1,0 +1,113 @@
+import { containsPhrase, stemmedWords } from './text';
+import { ALLERGENS, type Allergen } from './types';
+
+/**
+ * Everyday words (English and Hinglish) for each allergen. A word that could mean more than one
+ * allergen lists all of them: "nuts" blocks peanuts and tree nuts.
+ */
+const SYNONYMS: Record<string, readonly Allergen[]> = {
+  peanut: ['peanut'],
+  groundnut: ['peanut'],
+  'ground nut': ['peanut'],
+  moongphali: ['peanut'],
+  mungfali: ['peanut'],
+  nut: ['peanut', 'tree_nut'],
+  'dry fruit': ['tree_nut'],
+  'tree nut': ['tree_nut'],
+  cashew: ['tree_nut'],
+  'cashew nut': ['tree_nut'],
+  kaju: ['tree_nut'],
+  almond: ['tree_nut'],
+  badam: ['tree_nut'],
+  pista: ['tree_nut'],
+  pistachio: ['tree_nut'],
+  walnut: ['tree_nut'],
+  akhrot: ['tree_nut'],
+  hazelnut: ['tree_nut'],
+  dairy: ['dairy'],
+  milk: ['dairy'],
+  doodh: ['dairy'],
+  lactose: ['dairy'],
+  paneer: ['dairy'],
+  ghee: ['dairy'],
+  butter: ['dairy'],
+  cheese: ['dairy'],
+  curd: ['dairy'],
+  yogurt: ['dairy'],
+  yoghurt: ['dairy'],
+  dahi: ['dairy'],
+  cream: ['dairy'],
+  gluten: ['gluten'],
+  wheat: ['gluten'],
+  maida: ['gluten'],
+  atta: ['gluten'],
+  celiac: ['gluten'],
+  coeliac: ['gluten'],
+  soy: ['soy'],
+  soya: ['soy'],
+  soybean: ['soy'],
+  'soya bean': ['soy'],
+  'soy sauce': ['soy'],
+  tofu: ['soy'],
+  egg: ['egg'],
+  anda: ['egg'],
+  ande: ['egg'],
+  shellfish: ['shellfish'],
+  prawn: ['shellfish'],
+  shrimp: ['shellfish'],
+  crab: ['shellfish'],
+  lobster: ['shellfish'],
+  jhinga: ['shellfish'],
+  seafood: ['shellfish', 'fish'],
+  fish: ['fish'],
+  machli: ['fish'],
+  machhli: ['fish'],
+  sesame: ['sesame'],
+  til: ['sesame'],
+  mustard: ['mustard'],
+  rai: ['mustard'],
+  sarson: ['mustard'],
+};
+
+const key = (term: string) => stemmedWords(term).join(' ');
+const BY_KEY = new Map(Object.entries(SYNONYMS).map(([term, found]) => [key(term), found]));
+
+/** Every phrase that names an allergen, for the request parser. */
+export const ALLERGEN_TERMS: readonly string[] = Object.keys(SYNONYMS);
+
+export interface AllergenSelection {
+  allergens: Allergen[];
+  /** Terms we don't recognize, matched against dish names instead. */
+  customTerms: string[];
+}
+
+/** Puts allergens in canonical order without duplicates. */
+export function uniqueAllergens(...lists: (readonly Allergen[])[]): Allergen[] {
+  const all = new Set(lists.flat());
+  return ALLERGENS.filter((a) => all.has(a));
+}
+
+/** Turns words such as "nuts" or "tree_nut" into canonical allergens. Never drops a term. */
+export function parseAllergens(terms: readonly string[]): AllergenSelection {
+  const found: Allergen[] = [];
+  const custom = new Set<string>();
+  for (const term of terms) {
+    const normalized = key(term.replaceAll('_', ' '));
+    if (normalized === '') continue;
+    const known = BY_KEY.get(normalized);
+    if (known) found.push(...known);
+    else custom.add(normalized);
+  }
+  return { allergens: uniqueAllergens(found), customTerms: [...custom] };
+}
+
+/** Why a dish is unsafe: matching allergens, plus custom terms found in its name. Empty means safe. */
+export function allergenConflicts(
+  dish: { name: string; effectiveAllergens: readonly Allergen[] },
+  avoid: AllergenSelection,
+): string[] {
+  return [
+    ...avoid.allergens.filter((a) => dish.effectiveAllergens.includes(a)),
+    ...avoid.customTerms.filter((term) => containsPhrase(dish.name, term)),
+  ];
+}
