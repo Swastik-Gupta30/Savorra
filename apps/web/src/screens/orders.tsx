@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react';
 import { api, messageOf } from '../lib/api';
 import { clockTime, dayOf, inr, listed } from '../lib/format';
 import { useGenie } from '../lib/genie';
+import { toneAt } from '../lib/tones';
 import { isFinished, useKitchen } from '../lib/kitchen';
 import { Link, navigate, useTitle } from '../lib/router';
 import { headline } from '../orders/progress';
 import { Button, Problem } from '../ui/controls';
-import { DishPhoto } from '../ui/food';
+import { Katori } from '../ui/katori';
+import { Tiffin } from '../ui/steel';
 
 export function Orders() {
   useTitle('Your orders');
@@ -69,8 +71,8 @@ export function Orders() {
         <section>
           <h2>Your usuals</h2>
           <ul className="usuals">
-            {repeated.map((usual) => (
-              <Usual key={usual.last_ordered_at} usual={usual} />
+            {repeated.map((usual, index) => (
+              <Usual key={usual.last_ordered_at} usual={usual} tone={toneAt(index)} />
             ))}
           </ul>
         </section>
@@ -94,11 +96,13 @@ export function Orders() {
 }
 
 function OrderRow({ order }: { order: OrderOut }) {
-  const [first] = order.items;
   return (
     <li>
       <Link href={`/orders/${order.code}`}>
-        <DishPhoto name={first?.name ?? ''} />
+        <Tiffin
+          tiers={order.items.map(() => '')}
+          lid={order.status === 'CANCELLED' ? 'open' : 'shut'}
+        />
         <span className="order-row-what">
           {listed(order.items.map((i) => `${i.quantity} × ${i.name}`))}
           <small>{order.restaurant.name}</small>
@@ -114,7 +118,7 @@ function OrderRow({ order }: { order: OrderOut }) {
   );
 }
 
-function Usual({ usual }: { usual: UsualOut }) {
+function Usual({ usual, tone }: { usual: UsualOut; tone: string }) {
   const { say, busy } = useGenie();
   const again = () => {
     say(
@@ -128,8 +132,8 @@ function Usual({ usual }: { usual: UsualOut }) {
       ? 'Closed or sold out right now'
       : null;
   return (
-    <li>
-      <DishPhoto name={usual.items[0]?.name ?? ''} large />
+    <li className={`dish ${tone}`}>
+      <Katori name={usual.items[0]?.name ?? ''} />
       <h3>{listed(usual.items.map((i) => i.name))}</h3>
       <p>
         {usual.restaurant.name}, ordered {usual.times_ordered} times

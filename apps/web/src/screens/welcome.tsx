@@ -1,64 +1,192 @@
 import { useState, type FormEvent } from 'react';
+import { Bill } from '../cart/bill';
 import { messageOf } from '../lib/api';
+import { inr } from '../lib/format';
 import { Link, navigate, useTitle } from '../lib/router';
+import { SAMPLES } from '../lib/samples';
 import { useSession } from '../lib/session';
-import { Button, Field, Problem } from '../ui/controls';
-import { DishPhoto } from '../ui/food';
+import { PackingTiffin } from '../tiffin/packing';
+import { Story } from '../tiffin/story';
+import { Button, CopyBox, Field, Problem } from '../ui/controls';
+import { Katori } from '../ui/katori';
 import { Wordmark } from '../ui/sprig';
+import { Tiffin } from '../ui/steel';
+
+const billOf = ({ item, gst, delivery, platform, total }: (typeof SAMPLES)[number]) => ({
+  item_total_inr: item,
+  gst_inr: gst,
+  delivery_fee_inr: delivery,
+  platform_fee_inr: platform,
+  total_inr: total,
+});
 
 export function Welcome() {
   useTitle('');
+  const [sample] = SAMPLES;
   return (
     <div className="welcome">
-      <header className="welcome-bar">
-        <Wordmark />
-        <Link href="/login">Log in</Link>
-      </header>
       <main>
-        <section className="hero">
-          <div className="hero-words">
+        <Story>
+          <header className="welcome-bar">
+            <Wordmark />
+            <nav aria-label="Main">
+              <a href="#try">Try it</a>
+              <a href="#assistants">Your assistant</a>
+              <Link href="/login">Log in</Link>
+            </nav>
+          </header>
+          <div className="panel panel-hero">
             <h1>Say what you feel like eating.</h1>
+            <div className="hero-foot">
+              <p className="lead">
+                Genie packs it to your rules and shuts the lid only when you say yes.
+              </p>
+              <Link className="button button-primary button-big" href="/start">
+                Get started
+              </Link>
+            </div>
+          </div>
+          <div className="panel">
+            <h2>Ask the way you talk.</h2>
             <p className="lead">
-              Genie finds it nearby, checks it against your diet, allergies and budget, and orders
-              only when you say yes.
+              “kuch teekha chahiye, 300 ke andar, 30 min mein” is a complete order.
             </p>
-            <Link className="button button-primary button-big" href="/start">
-              Get started
-            </Link>
+            <p className="fact">
+              <b>157</b> nut-free spicy dishes in Bengaluru to choose from.
+            </p>
           </div>
-          <div className="hero-photos" aria-hidden="true">
-            <DishPhoto name="Veg Thali" large eager />
-            <DishPhoto name="Masala Dosa" large eager />
-            <DishPhoto name="Gulab Jamun" large eager />
+          <div className="panel">
+            <h2>Cashews don’t get in.</h2>
+            <p className="lead">
+              Tell Twiggy once. The server refuses every dish that lists tree nuts, whatever anyone
+              types later.
+            </p>
+            <p className="fact">
+              <b>32</b> dishes near you list them. None can reach your cart.
+            </p>
           </div>
-        </section>
+          <div className="panel">
+            <h2>The last price is the first price.</h2>
+            <p className="lead">GST, delivery and fees are in before you decide.</p>
+            <div className="fact">{sample && <Bill bill={billOf(sample)} />}</div>
+          </div>
+          <div className="panel">
+            <h2>Nothing moves until “haan”.</h2>
+            <p className="lead">
+              No yes, no order. Not from Genie, and not from any other assistant you connect.
+            </p>
+            <p className="fact">A yes counts once, for this cart, at this price.</p>
+          </div>
+          <div className="panel panel-last">
+            <h2>Packed. 29 minutes to your door.</h2>
+            <p className="lead">
+              Urban Junction 109 cooks for 12, the ride is 14, and 3 go on handing it over.
+            </p>
+          </div>
+        </Story>
 
-        <section className="exchange" aria-label="What talking to Genie is like">
-          <p className="asked">kuch teekha chahiye, 300 ke andar, 30 min mein</p>
-          <p className="exchange-reply">
-            Something spicy, under ₹300, within 30 minutes. In English, Hinglish or a bit of both.
-            The price you agree to already has GST, delivery and fees in it.
-          </p>
-          <p className="asked">my cousin gets hives from cashews</p>
-          <p className="exchange-reply">
-            Then nothing that lists tree nuts gets into your cart. Every dish is checked by code
-            against the allergens on its menu, never by a language model's guess.
-          </p>
-        </section>
+        <SampleOrder />
 
-        <section className="anywhere">
-          <h2>Or order from Claude, Cursor or any assistant you already use.</h2>
-          <p>
-            Twiggy speaks MCP. Connect an assistant once, and the same diet, the same allergies and
-            the same final yes come along.
-          </p>
+        <section className="anywhere tone-mirch" id="assistants">
+          <div>
+            <h2>Order from Claude, Cursor or any assistant you already use.</h2>
+            <p className="lead">
+              Twiggy speaks MCP. Connect an assistant once, and the same diet, the same allergies
+              and the same final yes come along.
+            </p>
+            <CopyBox text={`${window.location.origin}/mcp`} label="address" />
+          </div>
+          <Tiffin tiers={['Claude', 'Cursor', 'VS Code', 'your own']} />
         </section>
       </main>
-      <footer className="welcome-foot">
+      <footer className="welcome-foot tone-mirch">
+        <Wordmark />
         <p>Twiggy is a demo. No restaurant cooks and no money moves.</p>
-        <Link href="/photos">Photo credits</Link>
       </footer>
     </div>
+  );
+}
+
+/** One order from start to finish, with nothing to sign up for. */
+function SampleOrder() {
+  const [index, setIndex] = useState(0);
+  const [ordered, setOrdered] = useState(false);
+  const sample = SAMPLES[index];
+  if (!sample) return null;
+  return (
+    <section className="sample" id="try">
+      <div className="sample-talk">
+        <h2>Pack one yourself.</h2>
+        <fieldset className="picks">
+          <legend className="visually-hidden">Try a request</legend>
+          {SAMPLES.map(({ short }, i) => (
+            <label key={short} className="pick">
+              <input
+                type="radio"
+                name="sample"
+                checked={i === index}
+                onChange={() => {
+                  setIndex(i);
+                  setOrdered(false);
+                }}
+              />
+              {short}
+            </label>
+          ))}
+        </fieldset>
+        <div key={sample.short} className="sample-chat" aria-live="polite">
+          <p className="asked">{sample.say}</p>
+          <ol className="tiers">
+            {sample.checks.map(([title, result]) => (
+              <li key={title} className="step is-done">
+                <span className="step-title">{title}</span>
+                <span className="step-result">{result}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="reply">
+            {sample.dish} from {sample.place}, at your door in about {sample.minutes} minutes for{' '}
+            {inr(sample.total)}. {ordered ? '' : 'Say haan and it is packed.'}
+          </p>
+          {ordered && (
+            <>
+              <p className="asked">haan</p>
+              <p className="reply">
+                Packed. That was a sample, so no kitchen has heard about it. Yours takes a minute to
+                set up.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="sample-side tone-leaf">
+        <div className="sample-dish">
+          <Katori name={sample.dish} />
+          <div>
+            <h3>{sample.dish}</h3>
+            <p>
+              {sample.place}, about {sample.minutes} min
+            </p>
+          </div>
+        </div>
+        <Tiffin
+          key={`${index} ${ordered}`}
+          tiers={[sample.dish, ordered ? 'haan' : inr(sample.total)]}
+          lid={ordered ? 'shut' : 'open'}
+          closing={ordered}
+        />
+        <Bill bill={billOf(sample)} />
+        {ordered ? (
+          <Link className="button button-primary button-big" href="/start">
+            Order a real one
+          </Link>
+        ) : (
+          <Button look="primary" className="button-big" onClick={() => setOrdered(true)}>
+            Haan, pack it
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -83,8 +211,8 @@ export function Login() {
   };
   return (
     <div className="split">
-      <div className="split-photo">
-        <DishPhoto name="Idli Sambar" large eager />
+      <div className="split-scene tone-haldi">
+        <PackingTiffin words={GREETING} packed={4} lid="shut" tone="haldi" />
       </div>
       <main className="split-form">
         <Link href="/" aria-label="Twiggy, home">
@@ -112,3 +240,5 @@ export function Login() {
     </div>
   );
 }
+/** Engraved from the bottom tier up. */
+const GREETING = ['lagi?', 'bhookh', 'back.', 'welcome'];

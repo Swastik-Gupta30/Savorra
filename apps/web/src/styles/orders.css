@@ -12,9 +12,16 @@
   color: var(--ink-soft);
 }
 
+.tracker,
+.track-stage {
+  transition:
+    --paper 0.9s,
+    --ink 0.9s,
+    --ink-soft 0.9s;
+}
 .tracker {
-  padding: 22px 0 24px;
-  border-block: 1.5px solid var(--ink);
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: var(--round);
   animation: settle 0.5s var(--out);
 }
 .tracker header,
@@ -24,10 +31,18 @@
   justify-content: space-between;
   gap: 24px;
 }
+.tracker header .tiffin {
+  flex: none;
+  width: clamp(72px, 12vw, 104px);
+}
+.tracker header > div {
+  flex: 1;
+}
 .tracker h3 {
-  font-size: 2rem;
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
 }
 .tracker header div p {
+  margin-top: 6px;
   color: var(--ink-soft);
 }
 .tracker footer {
@@ -37,37 +52,37 @@
   gap: 16px;
   margin-top: 22px;
 }
-/* The rubber stamp on a paid bill */
-.stamp {
+/* A steel name plate, riveted at both ends */
+.plate {
+  position: relative;
   display: inline-block;
-  padding: 7px 16px 5px;
-  border: 2.5px solid var(--chilli);
-  color: var(--chilli);
-  font-size: 1.25rem;
+  padding: 9px 30px 7px;
+  border-radius: 8px;
+  font-size: 1.1875rem;
   font-weight: 750;
   font-stretch: 84%;
   letter-spacing: 0.03em;
   line-height: 1.1;
   text-align: center;
-  transform: rotate(-4deg);
-  mix-blend-mode: multiply;
 }
-.stamp small {
+.plate::before,
+.plate::after {
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4a5357;
+  content: '';
+}
+.plate::after {
+  right: 12px;
+  left: auto;
+}
+.plate small {
   color: inherit;
   font-weight: 500;
-}
-.stamp.is-fresh {
-  animation: stamp 0.5s cubic-bezier(0.6, 0, 0.3, 1) 0.35s backwards;
-}
-@keyframes stamp {
-  0% {
-    opacity: 0;
-    transform: rotate(6deg) scale(2.6);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(-4deg) scale(0.94);
-  }
 }
 
 .route {
@@ -79,7 +94,7 @@
 .route-road {
   fill: none;
   stroke: var(--kraft);
-  stroke-width: 26;
+  stroke-width: 28;
   stroke-linecap: round;
 }
 .route-line {
@@ -91,7 +106,7 @@
 }
 .route-done {
   fill: none;
-  stroke: var(--chilli);
+  stroke: var(--accent);
   stroke-width: 3.5;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.3s linear;
@@ -112,14 +127,14 @@
   transition: fill 0.8s;
 }
 .route-delivered .route-window {
-  fill: var(--chilli);
+  fill: var(--accent);
 }
 .route-cancelled .route-done {
   display: none;
 }
 .route-steam path {
   fill: none;
-  stroke: var(--chilli);
+  stroke: var(--accent);
   stroke-width: 2.4;
   stroke-linecap: round;
   animation: steam 1.8s infinite ease-out;
@@ -146,9 +161,18 @@
 .route-rider {
   transition: transform 0.3s linear;
 }
-.route-rider .box,
+.route-rider .box {
+  fill: #e6eaeb;
+  stroke: #4a5357;
+  stroke-width: 0.8;
+}
+.route-rider .carrier {
+  fill: none;
+  stroke: #aab3b8;
+  stroke-width: 1.6;
+}
 .route-rider .helmet {
-  fill: var(--chilli);
+  fill: var(--accent);
 }
 .route-rider .wheel {
   fill: var(--paper);
@@ -170,26 +194,28 @@
   opacity: 0.35;
 }
 
+/* A bar for each stage, filling up while it lasts */
 .stages {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
+  gap: 6px;
 }
 .stages li {
   position: relative;
-  padding-top: 34px;
+  padding-top: 24px;
   color: var(--ink-soft);
   line-height: 1.25;
 }
-/* The stem: a line under each stage that fills up while it lasts */
 .stages i,
 .stages li::before {
   position: absolute;
-  top: 24px;
+  top: 0;
   right: 0;
   left: 0;
-  height: 2px;
-  background: var(--line-strong);
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
   content: '';
 }
 .stages i {
@@ -197,42 +223,9 @@
   transform-origin: left;
   transition: transform 0.5s linear;
 }
-.stages .is-now i {
-  background: var(--chilli);
-}
-.stages svg {
-  position: absolute;
-  top: 11px;
-  left: 0;
-  width: 26px;
-  color: var(--line-strong);
-  transform: rotate(-32deg);
-  transform-origin: 0 100%;
-}
-.stages .leaf-blade {
-  fill: var(--paper);
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-.stages .is-done svg {
-  color: var(--ink);
-}
-.stages .is-done .leaf-blade,
-.stages .is-now .leaf-blade,
-.stages .is-cancelled .leaf-blade {
-  fill: currentColor;
-}
-.stages .is-now svg,
-.stages .is-cancelled svg {
-  color: var(--chilli);
-}
-.stages .is-now svg {
-  animation: sway 1.4s infinite alternate ease-in-out;
-}
-@keyframes sway {
-  to {
-    transform: rotate(-44deg);
-  }
+.stages .is-now i,
+.stages .is-cancelled i {
+  background: var(--accent);
 }
 .stages .is-now,
 .stages .is-cancelled {
@@ -275,12 +268,9 @@
   align-items: center;
   gap: 10px 20px;
 }
-.track-order {
-  border-left: 1px solid var(--line);
-  background: var(--kraft) url('./grain.webp');
-}
-.track-order > .photo {
-  height: 280px;
+.track-order > .tiffin {
+  width: min(240px, 62%);
+  margin: 36px auto 4px;
 }
 .track-bill {
   padding: 24px clamp(18px, 2.2vw, 32px);
@@ -289,10 +279,6 @@
   margin-bottom: 14px;
   font: 650 1.25rem/1.2 var(--text);
   letter-spacing: 0.02em;
-}
-.track-bill .order-items,
-.track-bill .order-items li {
-  border-color: var(--line-strong);
 }
 
 .nothing {
@@ -317,22 +303,24 @@
 }
 .order-list a {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto 90px;
+  grid-template-columns: 60px minmax(0, 1fr) auto 90px;
   align-items: center;
   gap: 20px;
-  padding: 12px 8px 12px 0;
+  padding: 12px 12px 12px 0;
   border-bottom: 1px solid var(--line);
+  border-radius: 14px;
   text-decoration: none;
   transition:
     background-color 0.2s,
     padding 0.3s var(--out);
 }
 .order-list a:hover {
-  padding-left: 10px;
+  padding-left: 12px;
   background: var(--kraft);
 }
-.order-list .photo {
-  height: 60px;
+.order-list .tiffin {
+  width: 56px;
+  height: 72px;
 }
 .order-row-what {
   font-weight: 600;
@@ -351,21 +339,22 @@
 .usuals {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 28px 20px;
+  gap: 14px;
 }
-.usuals .photo {
-  height: 180px;
-  margin-bottom: 14px;
+.usuals li {
+  justify-items: start;
+  min-height: 290px;
 }
 .usuals h3 {
-  font-size: 1.375rem;
+  font-size: 1.625rem;
 }
 .usuals p {
   margin: 4px 0 14px;
   color: var(--ink-soft);
 }
 .usuals .usual-problem {
-  color: var(--chilli-deep);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 @media (max-width: 860px) {
@@ -379,54 +368,55 @@
     grid-template-columns: 1fr;
   }
   .track-order {
-    border-top: 1px solid var(--line);
-    border-left: 0;
+    padding-bottom: 24px;
   }
 }
 @media (max-width: 640px) {
   .stages {
     grid-auto-flow: row;
+    gap: 5px;
   }
   .stages li {
-    padding: 0 0 18px 40px;
+    min-height: 34px;
+    padding: 5px 0 5px 28px;
   }
   .stages i,
   .stages li::before {
-    top: 0;
     right: auto;
     bottom: 0;
-    left: 8px;
-    width: 2px;
+    width: 12px;
     height: auto;
-  }
-  .stages li:last-child::before {
-    bottom: 60%;
-  }
-  .stages li:last-child i {
-    display: none;
   }
   .stages i {
     transform: scale(1, var(--along, 1)) !important;
+    transform-origin: top;
   }
-  .stages li:not(.is-done) i {
-    transform: scale(1, 0) !important;
+  .stages li:not(.is-done, .is-now, .is-cancelled) i {
+    display: none;
   }
-  .stages svg {
-    top: -5px;
-    left: 9px;
+  .tracker header {
+    flex-wrap: wrap;
+    gap: 6px 18px;
   }
-  .stages li:last-child {
-    padding-bottom: 0;
+  .tracker header > div {
+    flex: 1 1 60%;
+  }
+  .tracker .eta {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    width: 100%;
+    margin-top: 8px;
   }
   .stages-times li {
     display: flex;
     justify-content: space-between;
   }
   .order-list a {
-    grid-template-columns: 60px minmax(0, 1fr) auto;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
     gap: 4px 14px;
   }
-  .order-list .photo {
+  .order-list .tiffin {
     grid-row: 1 / 3;
   }
   .order-row-when {

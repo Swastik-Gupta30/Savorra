@@ -6,11 +6,12 @@ import { countdown, inr, plural } from '../lib/format';
 import { useKitchen } from '../lib/kitchen';
 import { Link, useTitle } from '../lib/router';
 import { useNow } from '../lib/use-now';
-import { cancelSeconds, headline } from '../orders/progress';
+import { cancelSeconds, headline, toneOf } from '../orders/progress';
 import { Route } from '../orders/route';
 import { Eta, Stages, useLiveOrder } from '../orders/tracker';
 import { Button, Confirm, Problem } from '../ui/controls';
-import { DishPhoto, VegMark } from '../ui/food';
+import { VegMark } from '../ui/food';
+import { Tiffin } from '../ui/steel';
 
 export function Track({ code }: { code: string }) {
   const { loadOrder } = useKitchen();
@@ -39,10 +40,9 @@ export function Track({ code }: { code: string }) {
       </main>
     );
 
-  const [first] = order.items;
   return (
     <main className="track">
-      <section className="track-stage">
+      <section className={`track-stage ${toneOf(order.status)}`}>
         <header>
           <div>
             <h1 key={order.status}>{headline(order.status)}</h1>
@@ -61,7 +61,7 @@ export function Track({ code }: { code: string }) {
       </section>
 
       <aside className="track-order" aria-label="What you ordered">
-        {first && <DishPhoto name={first.name} large />}
+        <Tiffin tiers={order.items.map((item) => item.name)} />
         <div className="track-bill">
           <h2>{order.code}</h2>
           <ul className="order-items">

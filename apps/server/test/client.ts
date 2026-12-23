@@ -22,8 +22,8 @@ export interface AppOptions {
   narration?: 'llm' | 'template';
   /** Which models Genie asks for. The defaults if left out. */
   models?: ServerConfig['genie']['models'];
-  /** The time the app thinks it is. It moves only with `wait()`. */
-  startAt?: number;
+  /** The time the app thinks it is. It moves only with `wait()`, unless it is the real time. */
+  startAt?: number | 'now';
 }
 
 /** What Genie sent back for one message. */
@@ -51,7 +51,7 @@ export async function startApp({
 }: AppOptions = {}) {
   const { db, drop } = await createTestDatabase();
   await seedCatalog(db, await readDataset());
-  let time = startAt;
+  let time = startAt === 'now' ? 0 : startAt;
   const server = createServer().listen(0);
   const mcpUrl = `http://localhost:${(server.address() as AddressInfo).port}/mcp`;
   const base = readConfig({});
@@ -64,7 +64,7 @@ export async function startApp({
   const app = createApp({
     db,
     config,
-    now: () => new Date(time),
+    now: () => new Date(startAt === 'now' ? Date.now() + time : time),
     genie: createGenie(config.genie, model ?? null),
   });
   server.on('request', app);

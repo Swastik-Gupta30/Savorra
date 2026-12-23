@@ -4,8 +4,8 @@ import { clockTime, inr } from '../lib/format';
 import { isFinished, useKitchen } from '../lib/kitchen';
 import { Link } from '../lib/router';
 import { useNow } from '../lib/use-now';
-import { Leaf } from '../ui/sprig';
-import { headline, STAGES, stageIndex, stageProgress } from './progress';
+import { Tiffin } from '../ui/steel';
+import { headline, STAGES, stageIndex, stageProgress, toneOf } from './progress';
 import { Route } from './route';
 
 const EVERY_MS = 4_000;
@@ -27,12 +27,13 @@ export function useLiveOrder(code: string, known?: OrderOut): OrderOut | undefin
   return order;
 }
 
-/** The order in the chat: stamped when it was just placed, then moving along. */
+/** The order in the chat: the lid shuts when it was just placed, then it moves along. */
 export function OrderTracker({ order: known, fresh }: { order: OrderOut; fresh: boolean }) {
   const order = useLiveOrder(known.code, known) ?? known;
   return (
-    <article className="tracker">
+    <article className={`tracker ${toneOf(order.status)}`}>
       <header>
+        <Tiffin tiers={order.items.map((i) => i.name)} closing={fresh} />
         <div>
           <h3>{headline(order.status)}</h3>
           <p>
@@ -45,7 +46,7 @@ export function OrderTracker({ order: known, fresh }: { order: OrderOut; fresh: 
       <Route order={order} />
       <Stages order={order} />
       <footer>
-        <span className={`stamp ${fresh ? 'is-fresh' : ''}`}>
+        <span className="plate">
           {order.code}
           <small>{inr(order.bill.total_inr)}</small>
         </span>
@@ -74,7 +75,7 @@ export function Eta({ order }: { order: OrderOut }) {
   );
 }
 
-/** Five leaves on a stem: grown for what is done, and growing for what is happening. */
+/** A bar for each stage: full for what is done, and filling up for what is happening. */
 export function Stages({ order, times = false }: { order: OrderOut; times?: boolean }) {
   const now = useNow(500, !isFinished(order));
   const at = stageIndex(order.status);
@@ -94,7 +95,6 @@ export function Stages({ order, times = false }: { order: OrderOut; times?: bool
             <i
               style={{ transform: `scale(var(--along, ${isNow ? progress : reached ? 1 : 0}), 1)` }}
             />
-            <Leaf />
             <span>{stage.name}</span>
             {times && reached && <time dateTime={reached.at}>{clockTime(reached.at)}</time>}
           </li>
@@ -102,7 +102,7 @@ export function Stages({ order, times = false }: { order: OrderOut; times?: bool
       })}
       {cancelled && (
         <li className="is-cancelled">
-          <Leaf />
+          <i />
           <span>Cancelled</span>
           {times && <time>{clockTime(order.timeline.at(-1)?.at ?? order.placed_at)}</time>}
         </li>

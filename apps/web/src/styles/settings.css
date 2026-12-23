@@ -62,15 +62,13 @@
 
 .addresses,
 .tokens,
-.stopped,
-.credits {
+.stopped {
   margin-bottom: 24px;
   border-top: 1px solid var(--line);
 }
 .addresses li,
 .tokens li,
-.stopped li,
-.credits li {
+.stopped li {
   display: flex;
   align-items: center;
   gap: 8px 18px;
@@ -84,7 +82,7 @@
   display: block;
 }
 .addresses .is-default .icon {
-  color: var(--chilli);
+  color: var(--accent);
 }
 .tag {
   color: var(--ink-soft);
@@ -111,8 +109,8 @@
   display: grid;
   gap: 16px;
   margin-bottom: 36px;
-  padding: clamp(18px, 4vw, 32px);
-  background: var(--kraft);
+  padding: clamp(20px, 4vw, 34px);
+  border-radius: var(--round);
 }
 .connect h3 {
   margin: 0;
@@ -133,37 +131,13 @@
   font-weight: 600;
 }
 .connect-clients [aria-selected='true'] {
-  border-color: var(--chilli);
+  border-color: var(--accent);
   color: var(--ink);
 }
 #client-setup {
   display: grid;
   gap: 12px;
 }
-.copy-box {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  background: var(--ink);
-  color: var(--paper);
-}
-.copy-box pre {
-  margin: 0;
-  padding: 16px 18px;
-  overflow-x: auto;
-  font: 0.875rem/1.55 var(--mono);
-}
-.copy-box button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 0 18px;
-}
-.copy-box button:hover {
-  color: #f3b49f;
-}
-
 .stopped li {
   display: grid;
   grid-template-columns: 170px minmax(0, 1fr) auto;
@@ -173,18 +147,6 @@
   color: var(--ink-soft);
   font-size: 0.9375rem;
 }
-.credits {
-  margin-top: 36px;
-}
-.credits li {
-  display: grid;
-  grid-template-columns: 1.1fr 1.6fr 0.8fr;
-  padding: 9px 0;
-}
-.credits span {
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 860px) {
   .settings {
     display: block;
@@ -221,9 +183,5 @@
   .stopped li {
     grid-template-columns: 1fr;
     gap: 2px;
-  }
-  .credits li {
-    grid-template-columns: 1fr 1fr;
-    gap: 0 14px;
   }
 }

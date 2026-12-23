@@ -67,7 +67,8 @@ export function Route({ order }: { order: OrderOut }) {
         style={{ transform: `translate(${at.x}px, ${at.y}px) rotate(${angle * 0.6}deg)` }}
       >
         <g transform="translate(-26 -46)">
-          <path className="box" d="M2 8H20V26H2z" />
+          <path className="carrier" d="M1 27V6C1 0 21 0 21 6V27" />
+          <path className="box" d="M3 6H19V12H3zM3 13H19V19H3zM3 20H19V26H3z" />
           <path
             className="ink"
             d="M4 34H30L38 34 44 18 40 18M20 28H4C0 28 0 34 4 34M30 34C32 26 26 24 20 28"

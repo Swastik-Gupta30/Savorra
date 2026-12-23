@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { ALLERGENS, BUDGETS, DIETS, type Allergen, type Diet } from '../lib/diet';
 import { inr } from '../lib/format';
 import { Field } from './controls';
-import { DishPhoto } from './food';
 import { Icon } from './icons';
+import { Katori } from './katori';
 
 // Used when signing up and in settings, so both ask the same questions the same way.
 
@@ -26,7 +26,7 @@ export function DietChoice({
             checked={value === diet}
             onChange={() => onChange(diet)}
           />
-          <DishPhoto name={dish} />
+          <Katori name={dish} />
           <span>
             <strong>{name}</strong>
             {about}
@@ -119,7 +119,7 @@ export function BudgetChoice({
       <fieldset>
         <legend className="visually-hidden">Usual budget</legend>
         {[...BUDGETS, null].map((amount) => (
-          <label key={amount ?? 'none'} className="budget-pick">
+          <label key={amount ?? 'none'} className="pick">
             <input
               type="radio"
               name="budget"

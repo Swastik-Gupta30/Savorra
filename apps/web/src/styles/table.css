@@ -1,4 +1,4 @@
-/* The main screen: the chat on the page, the cart on kraft paper beside it. */
+/* The main screen: the chat on the page, and the tiffin being packed beside it. */
 .table {
   --column: 900px;
   display: grid;
@@ -55,8 +55,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-left: 1px solid var(--line);
-  background: var(--kraft) url('./grain.webp');
   scrollbar-color: var(--line-strong) transparent;
   scrollbar-width: thin;
 }
@@ -66,16 +64,17 @@
   grid-template-columns: 1fr auto;
   align-items: end;
   border: 1.5px solid var(--ink);
+  border-radius: 30px;
   background: var(--sheet);
   transition: border-color 0.2s;
 }
 .composer:focus-within {
-  border-color: var(--chilli);
-  box-shadow: inset 0 0 0 1.5px var(--chilli); /* twice as thick: the colour alone is easy to miss */
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent); /* twice as thick: the colour alone is easy to miss */
 }
 .composer textarea {
   max-height: 180px;
-  padding: 17px 8px 13px 20px;
+  padding: 17px 8px 13px 26px;
   border: 0;
   outline: 0;
   background: none;
@@ -89,12 +88,13 @@
   width: 46px;
   height: 46px;
   margin: 5px;
-  background: var(--chilli);
-  color: #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
   transition: background-color 0.2s;
 }
 .composer button:hover:not(:disabled) {
-  background: var(--chilli-deep);
+  background: var(--accent-deep);
 }
 .composer button:disabled {
   background: var(--line);
@@ -123,9 +123,10 @@
   transition: border-color 0.2s;
 }
 .opening-asks button:hover {
-  border-color: var(--chilli);
+  border-color: var(--accent);
 }
 .nearby {
+  container: nearby / inline-size;
   margin-top: clamp(36px, 7vh, 64px);
 }
 .nearby h2 {
@@ -143,7 +144,7 @@
 .nearby-dishes {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 28px 14px;
+  gap: 14px;
 }
 .nearby-dishes li {
   grid-column: span 2;
@@ -151,50 +152,66 @@
 .nearby-dishes li:nth-child(1) {
   grid-column: span 4;
 }
-.nearby-dishes .photo {
-  height: 170px;
+.nearby-dishes li:nth-child(-n + 2) {
+  min-height: 272px;
 }
-.nearby-dishes li:nth-child(-n + 2) .photo {
-  height: clamp(170px, 26vh, 300px);
+.nearby-dishes li:nth-child(1) .katori {
+  top: -56px;
+  right: -44px;
+  width: 330px;
+}
+@container nearby (max-width: 860px) {
+  .nearby-dishes li:nth-child(n + 2) .katori {
+    top: -34px;
+    right: -40px;
+    width: 150px;
+  }
+}
+.nearby-dishes li:nth-child(1) h3 {
+  max-width: 9ch;
+  font-size: clamp(1.75rem, 3vw, 2.625rem);
 }
 .nearby-about {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0 10px;
-  padding-top: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 2px 10px;
 }
 .nearby-about h3 {
-  font: 600 1.0625rem/1.3 var(--text);
-  letter-spacing: 0;
+  grid-column: 1 / -1;
+  font-size: 1.4375rem;
+  overflow-wrap: anywhere;
 }
-.nearby-about h3 .vegmark {
-  margin-right: 7px;
-  vertical-align: -2px;
+.nearby-about .vegmark {
+  margin-right: 8px;
+  vertical-align: 0.02em;
 }
 .nearby-about > p {
   grid-column: 1;
   color: var(--ink-soft);
   font-size: 0.9375rem;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 .nearby-about .money {
   grid-column: 1;
+  font-weight: 650;
 }
 .add {
-  grid-row: 1 / 4;
+  grid-row: 2 / 4;
   grid-column: 2;
-  align-self: start;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1.5px solid var(--ink);
-  transition:
-    background-color 0.2s,
-    color 0.2s;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background-color 0.2s;
 }
-.add:hover:not(:disabled),
+.add:hover:not(:disabled) {
+  background: var(--accent-deep);
+}
 .add.is-added {
   background: var(--ink);
   color: var(--paper);
@@ -209,7 +226,8 @@
 }
 
 /* The cart on a phone: a bar above the composer that opens a sheet */
-.cart-bar {
+.cart-bar,
+.order-bar {
   display: none;
 }
 .cart-sheet {
@@ -217,7 +235,9 @@
   max-width: 560px;
   height: min(88dvh, 860px);
   margin: auto auto 0;
-  background: var(--kraft) url('./grain.webp');
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--paper);
+  color: var(--ink);
 }
 .cart-sheet[open] {
   animation: sheet 0.4s var(--out);
@@ -235,7 +255,7 @@
   place-items: center;
   width: 100%;
   height: 40px;
-  background: var(--kraft);
+  background: var(--paper);
 }
 
 .drawer {
@@ -295,24 +315,16 @@
   .table-cart {
     display: none;
   }
-  .cart-bar {
+  .cart-bar,
+  .order-bar {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 14px 8px 8px;
-    background: var(--ink);
-    color: var(--paper);
+    margin-bottom: 8px;
+    padding: 12px 20px 9px;
+    border-radius: 12px;
     animation: rise 0.35s var(--out);
-  }
-  .cart-bar-photos {
-    display: flex;
-  }
-  .cart-bar-photos .photo {
-    width: 44px;
-    height: 44px;
-  }
-  .cart-bar-photos .photo + .photo {
-    margin-left: -18px;
   }
   .cart-bar-what {
     flex: 1;
@@ -320,12 +332,16 @@
     font-weight: 600;
     line-height: 1.25;
   }
-  .cart-bar small {
+  .cart-bar-what small {
     overflow: hidden;
-    color: #cdbfae;
     font-weight: 400;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .order-bar {
+    padding-block: 11px;
+    text-decoration: none;
+    transition: background-color 0.6s;
   }
   .cart-bar .money {
     animation: tick 0.3s var(--out);
@@ -343,14 +359,29 @@
   }
   .nearby-dishes li {
     grid-column: span 1;
+    min-height: 236px;
+    padding: 16px;
+  }
+  .nearby-dishes li:nth-child(n + 2) .katori {
+    top: -30px;
+    right: -34px;
+    width: 128px;
   }
   .nearby-dishes li:nth-child(1) {
     grid-column: 1 / -1;
   }
-  .nearby-dishes li:nth-child(n) .photo {
-    height: 150px;
+  .nearby-dishes li:nth-child(1) .katori {
+    top: -56px;
+    right: -44px;
+    width: 250px;
   }
-  .nearby-dishes li:nth-child(1) .photo {
-    height: 220px;
+  .nearby-dishes li:not(:first-child) h3 {
+    font-size: 1.1875rem;
+  }
+  .nearby-dishes li:not(:first-child) .nearby-about > p {
+    grid-column: 1 / -1;
+  }
+  .nearby-dishes li:not(:first-child) .add {
+    grid-row: 3;
   }
 }

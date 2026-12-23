@@ -9,8 +9,8 @@ import { useAccount } from '../lib/session';
 import type { Turn } from '../lib/turns';
 import { headline } from '../orders/progress';
 import { Button, Problem, Stepper } from '../ui/controls';
-import { DishPhoto, Spice, VegMark } from '../ui/food';
-import { Leaf } from '../ui/sprig';
+import { Spice, VegMark } from '../ui/food';
+import { Tiffin } from '../ui/steel';
 import { Bill } from './bill';
 
 /** The cart as it is on the server. Genie, this panel and other assistants all change the same one. */
@@ -42,6 +42,7 @@ export function Cart({ card, onLeave }: { card: Turn | null; onLeave?: () => voi
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     else say('show my cart');
   };
+  const total = cart.estimated_bill?.total_inr;
   const kitchen = cart.restaurant.cross_contact_warnings.map(({ allergen }) => readable(allergen));
 
   return (
@@ -53,10 +54,11 @@ export function Cart({ card, onLeave }: { card: Turn | null; onLeave?: () => voi
         </p>
       </header>
 
+      {/* A tier for each dish. The lid comes down once the order is ready for a yes. */}
+      <div className={`cart-lid ${card ? 'is-down' : ''}`} aria-hidden="true" />
       <ul className="cart-lines">
         {cart.items.map((item) => (
           <li key={item.dish_id} aria-busy={changing === item.dish_id}>
-            <DishPhoto name={item.name} />
             <div className="cart-line-about">
               <p>
                 <VegMark type={item.veg_type} />
@@ -81,7 +83,8 @@ export function Cart({ card, onLeave }: { card: Turn | null; onLeave?: () => voi
 
       {problem && <Problem>{problem}</Problem>}
       {[
-        ...cart.warnings.map((w) => w.message),
+        // The budget line below already says when the total is above it.
+        ...cart.warnings.filter((w) => w.code !== 'OVER_DEFAULT_BUDGET').map((w) => w.message),
         ...(kitchen.length > 0 ? [`This kitchen also cooks with ${listed(kitchen)}.`] : []),
       ].map((message) => (
         <p key={message} className="cart-note">
@@ -92,9 +95,11 @@ export function Cart({ card, onLeave }: { card: Turn | null; onLeave?: () => voi
       <div className="cart-foot">
         {cart.estimated_bill && <Bill bill={cart.estimated_bill} />}
         <BudgetLine cart={cart} />
-        <Button look="primary" className="button-big" onClick={review} disabled={busy}>
-          {card ? 'Go to the order card' : 'Review order'}
-        </Button>
+        <div className="cart-go">
+          <Button look="primary" className="button-big" onClick={review} disabled={busy}>
+            {card ? 'Go to the order card' : `Review order${total ? `, ${inr(total)}` : ''}`}
+          </Button>
+        </div>
         <Button
           look="quiet"
           disabled={busy || changing !== null}
@@ -137,7 +142,7 @@ function EmptyCart() {
           {coming.map((order) => (
             <li key={order.code}>
               <Link href={`/orders/${order.code}`}>
-                <DishPhoto name={order.items[0]?.name ?? ''} large />
+                <Tiffin tiers={order.items.map((i) => i.name)} />
                 <strong>{listed(order.items.map((i) => `${i.quantity} × ${i.name}`))}</strong>
                 <span>
                   {headline(order.status)}, {order.eta_minutes_remaining} min to go
@@ -151,7 +156,7 @@ function EmptyCart() {
     );
   return (
     <div className="cart cart-empty">
-      <Leaf />
+      <Tiffin tiers={['khaali']} lid="open" />
       <h2>Nothing here yet</h2>
       <p>
         Whatever you and Genie pick shows up here, with the full price. You can change it at any

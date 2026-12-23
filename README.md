@@ -107,7 +107,7 @@ The [agent design](docs/AGENT_DESIGN.md) explains how it decides to ask or act.
 - **Live updates** over server-sent events. If Claude changes the cart or is refused a dish, the open page shows it within seconds.
 - **Order tracking**, usual orders, earlier chats, and settings for diet, allergies, addresses, budget and the keys other assistants use.
 
-The food photos are from Wikimedia Commons, under free licences. Each photographer is credited on the site's `/photos` page.
+The look is a steel tiffin: the cart is a stack of tiers that closes when an order is ready, and an order page changes colour as the food cooks and travels. Every dish is drawn in code, so there are no food photos. The 3D tiffin on the welcome page uses three.js and GSAP; without WebGL, or with reduced motion, the same page works without it.
 
 ## Order over REST
 

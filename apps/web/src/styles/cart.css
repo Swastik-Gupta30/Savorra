@@ -10,48 +10,94 @@
 .cart-head p {
   color: var(--ink-soft);
 }
-.cart-lines {
-  margin-top: 18px;
-  border-top: 1px solid var(--line-strong);
+/* Each dish is a tier, and the lid waits above them until there is an order to say yes to. */
+.cart-lid {
+  position: relative;
+  flex: none;
+  height: 30px;
+  margin: 46px 2px 0;
+  border-radius: 50% 50% 6px 6px / 94% 94% 6px 6px;
+  transform: translate(6px, -15px) rotate(-2.6deg);
+  transform-origin: 0 100%;
+  transition: transform 0.6s var(--spring);
+}
+.cart-lid::before {
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 40px);
+  width: 80px;
+  height: 10px;
+  border-radius: 5px;
+  background: #17110e;
+  content: '';
+}
+.cart-lid.is-down {
+  transform: none;
 }
 .cart-lines li {
+  position: relative;
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr) auto;
-  gap: 8px 14px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line-strong);
-  transition: opacity 0.2s;
-  animation: settle 0.4s var(--out);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  margin-inline: 5px;
+  padding: 21px 18px 12px 20px;
+  border-radius: 4px 4px 12px 12px;
+  animation: tier 0.5s var(--spring);
 }
-.cart-lines li[aria-busy='true'] {
+@keyframes tier {
+  from {
+    opacity: 0;
+    transform: translateY(-34px);
+  }
+}
+/* the rolled rim */
+.cart-lines li::before,
+.cart-bar::before {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  left: -5px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--steel-edge), var(--steel);
+  box-shadow: 0 1px 2px rgb(20 10 0 / 0.4);
+  content: '';
+}
+.cart-lines li > * {
+  transition: opacity 0.2s;
+}
+.cart-lines li[aria-busy='true'] > * {
   opacity: 0.55;
 }
-.cart-lines .photo {
-  grid-row: 1 / 3;
-  height: 82px;
-}
 .cart-line-about p {
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.25;
 }
 .cart-line-about .vegmark {
-  margin-right: 7px;
+  margin-right: 8px;
   vertical-align: -2px;
 }
 .cart-line-about .spice i:not(.is-on) {
-  background: var(--line-strong);
-  opacity: 0.5;
+  background: var(--line);
+}
+.cart-line-about {
+  grid-row: 1 / 3;
+}
+.cart-lines .money {
+  font-weight: 600;
+  text-align: right;
 }
 .cart-lines .stepper {
   grid-column: 2;
-  justify-self: start;
+  justify-self: end;
 }
 .cart .problem {
   margin-top: 14px;
 }
 .cart-note {
-  margin-top: 12px;
-  color: var(--chilli-deep);
+  margin-top: 14px;
+  color: var(--ink-soft);
   line-height: 1.35;
 }
 .cart-foot {
@@ -63,12 +109,25 @@
 .cart-foot .bill {
   padding: 0;
 }
+.cart-foot .button-big {
+  width: 100%;
+}
+/* The bill fades out behind the button when there isn't room for both. */
+.cart-go {
+  position: sticky;
+  bottom: 0;
+  margin: -16px 0 -8px;
+  padding: 28px 0 14px;
+  background: linear-gradient(transparent, var(--paper) 26px);
+}
 .cart-foot .button-quiet {
   justify-self: center;
 }
 .budget-bar {
-  height: 5px;
-  background: var(--line-strong);
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
 }
 .budget-bar i {
   display: block;
@@ -82,24 +141,19 @@
   color: var(--ink-soft);
 }
 .budget.is-over i {
-  background: var(--chilli);
+  background: var(--accent);
 }
 .budget.is-over p {
-  color: var(--chilli-deep);
-  font-weight: 500;
+  color: var(--ink);
+  font-weight: 600;
 }
 .cart-empty {
   justify-content: center;
   gap: 10px;
 }
-.cart-empty svg {
-  width: 92px;
-  margin-bottom: 14px;
-  color: var(--line-strong);
-  transform: rotate(-28deg);
-}
-.cart-empty .leaf-vein {
-  stroke: var(--kraft);
+.cart-empty .tiffin {
+  width: min(210px, 70%);
+  margin: 0 0 18px -8px;
 }
 .cart-empty h2 {
   font-size: 2rem;
@@ -120,13 +174,13 @@
   display: grid;
   text-decoration: none;
 }
-.cart-coming .photo {
-  height: 170px;
-  margin-bottom: 10px;
+.cart-coming .tiffin {
+  width: min(190px, 60%);
+  margin-bottom: 14px;
 }
 .cart-coming a:hover strong {
   text-decoration: underline;
-  text-decoration-color: var(--chilli);
+  text-decoration-color: var(--accent);
   text-underline-offset: 0.25em;
 }
 .cart-coming span,

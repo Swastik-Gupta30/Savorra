@@ -1,6 +1,4 @@
 import type { DishOut } from '@twiggy/schemas';
-import { photoOf } from '../lib/photos';
-import { Leaf } from './sprig';
 
 /** India's own food labels: a green dot for vegetarian, a brown triangle for meat. */
 export function VegMark({ type }: { type: DishOut['veg_type'] }) {
@@ -21,38 +19,5 @@ export function Spice({ level }: { level: number }) {
         <i key={n} className={n <= level ? 'is-on' : ''} />
       ))}
     </span>
-  );
-}
-
-/** A photo of this kind of dish. The name is always next to it, so it needs no description. */
-export function DishPhoto({
-  name,
-  large = false,
-  eager = false,
-  className = '',
-}: {
-  name: string;
-  large?: boolean;
-  /** For photos the page opens with. */
-  eager?: boolean;
-  className?: string;
-}) {
-  const photo = photoOf(name);
-  if (!photo)
-    return (
-      <span className={`photo photo-none ${className}`}>
-        <Leaf />
-      </span>
-    );
-  return (
-    <img
-      className={`photo ${className}`}
-      src={large ? photo.large : photo.small}
-      alt=""
-      loading={eager ? 'eager' : 'lazy'}
-      decoding="async"
-      width={large ? 960 : 240}
-      height={large ? 720 : 240}
-    />
   );
 }

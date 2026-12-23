@@ -21,8 +21,7 @@ let site: string;
 const broken: string[] = [];
 
 beforeAll(async () => {
-  // Countdowns use the time the server sends, which is the real one.
-  app = await startApp({ startAt: Date.now() });
+  app = await startApp({ startAt: 'now' });
   const root = fileURLToPath(new URL('../apps/web', import.meta.url));
   const api = { target: app.mcpUrl.replace('/mcp', ''), changeOrigin: false };
   web = await createServer({
@@ -35,12 +34,18 @@ beforeAll(async () => {
   await web.listen();
   site = web.resolvedUrls?.local[0]?.replace(/\/$/, '') ?? '';
   browser = await chromium.launch({ channel: 'chrome' });
-  page = await browser.newPage({
+  const person = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
   });
+  page = await person.newPage();
   page.setDefaultTimeout(10_000);
   page.on('pageerror', (error) => broken.push(error.message));
+  // React says here when it had to guess, for example because two parts share a key.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
+      broken.push(message.text());
+  });
 });
 afterAll(async () => {
   await browser?.close();
@@ -50,7 +55,7 @@ afterAll(async () => {
 
 /** WCAG 2.2 A and AA, and nothing sticking out of the sides. */
 async function expectAccessible(screen: string) {
-  // axe skips contrast on top of an image, and the paper texture is one.
+  // axe skips contrast on top of an image, and the steel is a gradient over a plain colour.
   await page.addStyleTag({ content: 'body, body * { background-image: none !important; }' });
   await page.evaluate(axe);
   const violations = await page.evaluate(async () => {
@@ -75,11 +80,58 @@ const say = async (text: string) => {
   await page.keyboard.press('Enter');
 };
 
+/** A key for an assistant, made in the settings the way a person would. */
+async function newKey(window: Page): Promise<string> {
+  await window.goto(`${site}/settings`);
+  await window.getByLabel('Which assistant is it for?').fill('Test');
+  await window.getByRole('button', { name: 'Create a key' }).click();
+  return (await window.locator('.copy-box pre').first().innerText()).trim();
+}
+
 describe('the web app', () => {
-  it('signs someone up, one question at a time', async () => {
+  it('shows what it does, with a sample order that needs no account', async () => {
     await page.goto(site);
+    await page.getByRole('heading', { name: 'Say what you feel like eating.' }).waitFor();
+    // Without 3D the page has to do without, and it says so in its class.
+    await page.locator('.story.is-open, .story.is-flat').waitFor();
     await expectAccessible('the welcome page');
-    await page.getByRole('link', { name: 'Get started' }).click();
+    await page.getByRole('radio', { name: 'Masala dosa, jaldi' }).check({ force: true });
+    await page.locator('.sample').getByText('Sweet Corner 85, about 22 min').waitFor();
+    expect(await page.locator('.sample .bill-total').innerText()).toMatch(/₹300\.60/);
+    await button('Haan, pack it').click();
+    await page.getByText('That was a sample').waitFor();
+    await expectAccessible('a finished sample order');
+  });
+
+  it('plays the story while it scrolls, without an error', async () => {
+    const moving = await browser.newPage({ viewport: { width: 1100, height: 720 } });
+    moving.on('pageerror', (error) => broken.push(error.message));
+    await moving.goto(site);
+    await moving.locator('.story.is-live, .story.is-flat').waitFor();
+    const colour = () =>
+      moving.evaluate<string>("getComputedStyle(document.querySelector('.story')).backgroundColor");
+    if (await moving.locator('.story.is-live').count()) {
+      expect(await colour()).toBe('rgb(15, 74, 53)');
+      const [chilli, turmeric] = ['rgb(174, 35, 24)', 'rgb(236, 169, 31)'];
+      for (const [along, expected] of [
+        [0.4, chilli],
+        [0.99, turmeric],
+      ] as const) {
+        await moving.evaluate(
+          `scrollTo(0, (document.querySelector('.story').offsetHeight - innerHeight) * ${along})`,
+        );
+        await expect.poll(colour, { timeout: 8_000 }).toBe(expected);
+      }
+      // The button of the first panel has gone, so it can't be clicked or tabbed to.
+      expect(await moving.getByRole('link', { name: 'Get started' }).count()).toBe(0);
+    }
+    await moving.setViewportSize({ width: 390, height: 780 }); // starts the scene again
+    await moving.locator('.story.is-live, .story.is-flat').waitFor();
+    await moving.close();
+  });
+
+  it('signs someone up, one question at a time', async () => {
+    await page.getByRole('link', { name: 'Order a real one' }).click();
     await page.getByRole('radio', { name: /^Vegetarian/ }).check({ force: true });
     await expectAccessible('the diet question');
     await button('Continue').click();
@@ -179,11 +231,95 @@ describe('the web app', () => {
       })
       .toBe(true);
     await expectAccessible('an order card on a phone');
-    for (const path of ['/orders', '/settings', '/photos']) {
+    for (const path of ['/orders', '/settings']) {
       await page.goto(site + path);
       await page.getByRole('heading', { level: 1 }).waitFor();
       await expectAccessible(`${path} on a phone`);
     }
+  });
+
+  it('keeps two windows and an assistant in step, up to a cancelled order', async () => {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(site);
+    const cart = (window: Page) => window.getByRole('complementary', { name: 'Your cart' });
+    const other = await page.context().newPage();
+    other.setDefaultTimeout(10_000);
+    other.on('pageerror', (error) => broken.push(error.message));
+    await other.goto(site);
+    await cart(other)
+      .getByText(/Gulab Jamun/)
+      .waitFor();
+
+    // A change in one window shows in the other, with the same total.
+    await cart(page)
+      .getByRole('button', { name: /^One more Gulab Jamun/ })
+      .click();
+    await expect.poll(() => cart(other).locator('output').innerText()).toBe('2');
+    const total = (window: Page) => cart(window).locator('.bill-total dd').innerText();
+    expect(await total(other)).toBe(await total(page));
+
+    await cart(page).getByRole('button', { name: 'Review order' }).click();
+    const confirm = page.getByRole('button', { name: /^Confirm order/ });
+    await confirm.waitFor();
+    expect(await confirm.innerText()).toContain(await total(other));
+    await confirm.click();
+    await cart(other).getByText('Already on its way').waitFor();
+    const code = (await page.locator('.tracker .plate').last().innerText()).slice(0, 9);
+
+    // The other window opens the order and cancels it. This one hears about it.
+    await cart(other).getByRole('link').click();
+    await other.getByRole('button', { name: 'Cancel order' }).click();
+    await other.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click();
+    await other.getByText(/Your refund of/).waitFor();
+    await page.locator('.tracker').getByRole('heading', { name: 'Cancelled' }).waitFor();
+    const assistant = await app.assistant(await newKey(other));
+    const order = await assistant.ok('track_order', { order_id: code });
+    expect(order.status).toBe('CANCELLED');
+    await other.close();
+
+    // A phone has no cart beside the chat, so an order from an assistant shows above the composer.
+    await page.setViewportSize({ width: 390, height: 780 });
+    const { results } = await assistant.ok('search_restaurants', { query: 'gulab jamun' });
+    await assistant.ok('add_to_cart', { dish_id: results[0].matching_dishes[0].dish_id });
+    await page.locator('button.cart-bar').waitFor();
+    const { confirmation_id } = await assistant.ok('preview_order');
+    const placed = await assistant.ok('place_order', { confirmation_id });
+    const coming = page.getByRole('link', { name: /Waiting for the kitchen/ });
+    await coming.waitFor();
+    await expectAccessible('an order on its way on a phone');
+    await assistant.ok('cancel_order', { order_id: placed.order_id });
+    await expect.poll(() => coming.count()).toBe(0);
+  });
+
+  it('changes what someone eats, everywhere at once, and asks before allowing more', async () => {
+    await page.goto(`${site}/settings`);
+    await page.getByRole('checkbox', { name: /Dairy/ }).check({ force: true });
+    await button(/^Save/).click();
+    await expect.poll(() => page.locator('.save-bar.is-open').count()).toBe(0);
+    const assistant = await app.assistant(await newKey(page));
+    const { results } = await assistant.ok('search_restaurants', { query: 'gulab jamun' });
+    expect(results).toEqual([]);
+    await page.goto(`${site}/settings`);
+    await page.getByRole('checkbox', { name: /Dairy/ }).uncheck({ force: true });
+    await button(/^Save/).click();
+    await page.getByRole('dialog').waitFor();
+    await expectAccessible('the question before allowing more');
+    await page.keyboard.press('Escape');
+  });
+
+  it('logs out, and back in to the same account', async () => {
+    await page.goto(`${site}/settings`);
+    await button('Log out').click();
+    await page.getByRole('link', { name: 'Log in' }).click();
+    await expectAccessible('the login page');
+    await page.getByLabel('Email').fill('asha@example.com');
+    await page.getByLabel('Password').fill('not the right one');
+    await button('Log in').click();
+    await page.getByRole('alert').waitFor();
+    await page.getByLabel('Password').fill('a short test sentence');
+    await button('Log in').click();
+    await page.getByRole('link', { name: 'Orders' }).click();
+    await page.getByText('2 × Kadai Paneer').first().waitFor();
   });
 
   it('never threw an error', () => {

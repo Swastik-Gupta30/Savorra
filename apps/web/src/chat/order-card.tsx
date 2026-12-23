@@ -5,8 +5,10 @@ import type { Turn } from '../lib/turns';
 import { useNow } from '../lib/use-now';
 import { Bill } from '../cart/bill';
 import { Button } from '../ui/controls';
-import { DishPhoto, VegMark } from '../ui/food';
+import { VegMark } from '../ui/food';
 import { Icon } from '../ui/icons';
+import { Katori } from '../ui/katori';
+import { Tiffin } from '../ui/steel';
 
 const DIETS = {
   eggetarian: 'Eggetarian',
@@ -89,7 +91,7 @@ export function OrderCard({
         : 'Your cart has changed since.';
     return (
       <div className="order-past">
-        <DishPhoto name={items[0]?.name ?? ''} />
+        <Tiffin tiers={items.map(() => '')} lid="open" />
         <p>
           <strong>{items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}</strong>
           <span>
@@ -112,10 +114,9 @@ export function OrderCard({
       id="order-card"
     >
       <div className="order-paper">
-        <div className="order-photos" data-count={Math.min(items.length, 3)}>
-          {items.slice(0, 3).map((item) => (
-            <DishPhoto key={item.dish_id} name={item.name} large />
-          ))}
+        <div className="order-scene tone-leaf">
+          <Katori name={items[0]?.name ?? ''} />
+          <Tiffin tiers={items.map((item) => item.name)} lid="open" />
         </div>
         <div className="order-words">
           <header className="order-head">

@@ -1,16 +1,50 @@
-/* Twiggy's look: warm paper, charcoal ink, one chilli red. Green, amber and brown appear only on
-   the food labels, where they mean something. */
+/* Twiggy's look is a steel tiffin: cream paper, four flat colours and brushed steel. A `tone-` class
+   turns a whole area to one colour. Everything inside reads its colours from these variables, so a
+   button or a bill works on any of them. */
+@property --paper {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff3d6;
+}
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2a1505;
+}
+@property --ink-soft {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #65492b;
+}
+
+:root,
+.dialog {
+  --paper: #fff3d6;
+  --sheet: #fffaf0;
+  --kraft: #f3e2b8;
+  --ink: #2a1505;
+  --ink-soft: #65492b;
+  --line: #e0cda1;
+  --line-strong: #967a48;
+  --accent: #ae2318;
+  --accent-deep: #8a1810;
+  --on-accent: #fff1dc;
+}
 :root {
-  --paper: #faf5ec;
-  --kraft: #f0e6d5;
-  --sheet: #fffcf6;
-  --ink: #231c18;
-  --ink-soft: #62564c;
-  --line: #ddd0ba;
-  --line-strong: #a8967c;
-  --chilli: #b8341b;
-  --chilli-deep: #96260f;
-  --chilli-wash: #f8e4da;
+  --chilli: #ae2318;
+  --chilli-deep: #8a1810;
+  --chilli-wash: #fbdcc4;
+  --steel: linear-gradient(
+    90deg,
+    #868f94,
+    #dfe4e6 7%,
+    #fbfcfc 20%,
+    #c3cacd 42%,
+    #eef1f2 60%,
+    #bac2c6 84%,
+    #868f94
+  );
+  --steel-edge: linear-gradient(#ffffffb0, #fff0 30%, #1b222600 62%, #1b222640);
 
   --display: 'Rozha One', 'Times New Roman', serif;
   --text: 'Anek Latin Variable', system-ui, sans-serif;
@@ -18,9 +52,92 @@
 
   --gutter: clamp(18px, 4vw, 56px);
   --masthead: 64px;
+  --round: 26px;
   --spring: cubic-bezier(0.2, 1.3, 0.4, 1);
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
+}
+.tone-leaf {
+  --paper: #0f4a35;
+  --sheet: #175a42;
+  --kraft: #1d6249;
+  --ink: #fff3d6;
+  --ink-soft: #cfdcb9;
+  --line: #3b6f58;
+  --line-strong: #86a98f;
+  --accent: #eca91f;
+  --accent-deep: #f7bf4b;
+  --on-accent: #2a1505;
+}
+.tone-haldi {
+  --paper: #eca91f;
+  --sheet: #f7c04c;
+  --kraft: #f3b535;
+  --ink: #2a1505;
+  --ink-soft: #533508;
+  --line: #c98d12;
+  --line-strong: #855a0a;
+  --accent: #ae2318;
+  --accent-deep: #8a1810;
+  --on-accent: #fff1dc;
+}
+.tone-mirch {
+  --paper: #ae2318;
+  --sheet: #bd3426;
+  --kraft: #bd3426;
+  --ink: #fff1dc;
+  --ink-soft: #ffd9bd;
+  --line: #cf5f4b;
+  --line-strong: #eb9c85;
+  --accent: #eca91f;
+  --accent-deep: #f7bf4b;
+  --on-accent: #2a1505;
+}
+.tone-neel {
+  --paper: #1f3d94;
+  --sheet: #2a4aa8;
+  --kraft: #2c4dab;
+  --ink: #eef3ff;
+  --ink-soft: #c9d5f7;
+  --line: #4a66b8;
+  --line-strong: #93a8e0;
+  --accent: #eca91f;
+  --accent-deep: #f7bf4b;
+  --on-accent: #2a1505;
+}
+.tone-kraft {
+  --paper: #f3e2b8;
+  --sheet: #fff3d6;
+  --kraft: #ead49c;
+  --ink: #2a1505;
+  --ink-soft: #5f4527;
+  --line: #d9c28b;
+  --line-strong: #8d7038;
+  --accent: #ae2318;
+  --accent-deep: #8a1810;
+  --on-accent: #fff1dc;
+}
+[class*='tone-'] {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+/* Brushed steel, and what is written on it */
+.cart-lines li,
+.cart-lid,
+.cart-bar,
+.plate {
+  --ink: #1c1712;
+  --ink-soft: #463d36;
+  --line: #98a1a6;
+  --line-strong: #626b70;
+  --accent: #ae2318;
+  --accent-deep: #8a1810;
+  --on-accent: #fff1dc;
+  background:
+    var(--steel-edge),
+    var(--steel) #cdd4d7;
+  color: var(--ink);
 }
 
 *,
@@ -33,7 +150,7 @@ html {
 }
 body {
   margin: 0;
-  background: var(--paper) url('./grain.webp');
+  background: var(--paper);
   color: var(--ink);
   font: 400 1.0625rem/1.5 var(--text);
   font-variant-numeric: tabular-nums;
@@ -105,10 +222,10 @@ a {
   text-underline-offset: 0.2em;
 }
 a:hover {
-  text-decoration-color: var(--chilli);
+  text-decoration-color: var(--accent);
 }
 :focus-visible {
-  outline: 2.5px solid var(--chilli);
+  outline: 2.5px solid var(--accent);
   outline-offset: 3px;
 }
 img,
@@ -173,32 +290,72 @@ svg {
   letter-spacing: -0.02em;
 }
 .wordmark .sprig {
-  color: var(--chilli);
+  color: var(--accent);
 }
-.leaf-blade {
-  fill: currentColor;
+/* Drawings: the katori a dish comes in, and the tiffin it is packed in */
+.steel-defs {
+  position: absolute;
 }
-.leaf-vein {
-  fill: none;
-  stroke: var(--paper);
-  stroke-width: 0.9;
+.katori,
+.tiffin {
+  overflow: visible;
+}
+.engraved text {
+  font: 700 20px var(--text);
+  font-stretch: 86%;
+  text-anchor: middle;
+}
+.tiffin-lid,
+.tiffin-clip {
+  transform-box: fill-box;
+  transform-origin: 20% 100%;
+}
+.tiffin-open .tiffin-lid {
+  transform: translate(8px, -24px) rotate(-7deg);
+}
+.tiffin-open .tiffin-strap,
+.tiffin-open .tiffin-clip {
+  display: none;
+}
+.tiffin.is-closing .tiffin-lid {
+  animation: lid 0.6s cubic-bezier(0.6, 0, 0.3, 1.2) backwards;
+}
+.tiffin.is-closing .tiffin-strap,
+.tiffin.is-closing .tiffin-clip {
+  animation: snap 0.35s var(--spring) 0.6s backwards;
+}
+@keyframes lid {
+  from {
+    transform: translate(12px, -44px) rotate(-12deg);
+  }
+}
+@keyframes snap {
+  from {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
 }
 
-/* Photos sit on the page like prints: square corners, no frames, no shadows. */
-.photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--kraft);
-  object-fit: cover;
-}
-.photo-none {
+/* A dish on its own colour: the katori hangs over the corner. */
+.dish {
+  position: relative;
   display: grid;
-  place-items: center;
-  color: var(--line-strong);
+  align-content: end;
+  min-height: 236px;
+  padding: 20px;
+  overflow: hidden;
+  border-radius: var(--round);
 }
-.photo-none svg {
-  width: 38%;
+.dish > .katori {
+  position: absolute;
+  top: -34px;
+  right: -30px;
+  width: 176px;
+  filter: drop-shadow(0 10px 14px rgb(20 8 0 / 0.32));
+  transition: transform 0.7s var(--out);
+}
+.dish:hover > .katori {
+  transform: rotate(24deg) scale(1.04);
 }
 
 /* The frame around every signed-in page */
@@ -211,8 +368,6 @@ svg {
   gap: clamp(20px, 4vw, 56px);
   height: var(--masthead);
   padding: 0 var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: var(--paper) url('./grain.webp');
 }
 .masthead > a:first-child {
   display: flex;
@@ -236,8 +391,9 @@ svg {
   right: 0;
   bottom: 3px;
   left: 0;
-  height: 2px;
-  background: var(--chilli);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
   content: '';
   transform: scaleX(0);
   transform-origin: left;
@@ -303,7 +459,7 @@ svg {
   display: block;
   width: 40%;
   height: 100%;
-  background: var(--chilli);
+  background: var(--accent);
   content: '';
   animation: pass 1.1s infinite var(--out);
 }
@@ -334,7 +490,8 @@ svg {
   display: flex;
   gap: 12px;
   max-width: 560px;
-  padding: 14px 20px;
+  padding: 14px 22px;
+  border-radius: 18px;
   background: var(--ink);
   color: var(--paper);
   animation: rise 0.4s var(--out);

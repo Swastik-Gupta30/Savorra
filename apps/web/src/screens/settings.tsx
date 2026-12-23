@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { api, messageOf } from '../lib/api';
 import type { Allergen } from '../lib/diet';
 import { capital, clockTime, dayOf, listed, readable, toYou } from '../lib/format';
-import { Link, navigate, useTitle } from '../lib/router';
+import { navigate, useTitle } from '../lib/router';
 import { useAccount, useSession } from '../lib/session';
 import { AllergyChoice, BudgetChoice, DietChoice } from '../ui/choices';
-import { Button, Confirm, Field, Problem } from '../ui/controls';
+import { Button, Confirm, CopyBox, Field, Problem } from '../ui/controls';
 import { Icon } from '../ui/icons';
 
 const SECTIONS = [
@@ -436,7 +436,7 @@ function Connect({ token, onDone }: { token: NewToken; onDone: () => void }) {
   const [client, setClient] = useState(0);
   const { where, text } = CLIENTS[client] ?? CLIENTS[0]!;
   return (
-    <div className="connect">
+    <div className="connect tone-neel">
       <h3>Your key for {token.name}</h3>
       <p>
         <strong>Copy it now.</strong> It is shown only this once, because Twiggy doesn't keep a copy
@@ -463,28 +463,6 @@ function Connect({ token, onDone }: { token: NewToken; onDone: () => void }) {
         <CopyBox text={text(token.mcp_url, token.token)} label="setup" />
       </div>
       <Button onClick={onDone}>I've copied it</Button>
-    </div>
-  );
-}
-
-function CopyBox({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2_000);
-    } catch {
-      // Without clipboard access the text can still be selected by hand.
-    }
-  };
-  return (
-    <div className="copy-box">
-      <pre tabIndex={0}>{text}</pre>
-      <button type="button" onClick={() => void copy()} aria-label={`Copy the ${label}`}>
-        <Icon name={copied ? 'check' : 'copy'} size={18} />
-        <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-      </button>
     </div>
   );
 }
@@ -539,7 +517,6 @@ function Account() {
       {problem && <Problem>{problem}</Problem>}
       <div className="row">
         <Button onClick={() => void leave()}>Log out</Button>
-        <Link href="/photos">Photo credits</Link>
       </div>
     </Section>
   );

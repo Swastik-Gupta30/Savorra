@@ -3,8 +3,9 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 8px 20px 7px;
+  padding: 8px 22px 7px;
   border: 1.5px solid transparent;
+  border-radius: 999px;
   font-weight: 600;
   text-align: center;
   text-decoration: none;
@@ -18,11 +19,11 @@
   transform: translateY(1px) scale(0.99);
 }
 .button-primary {
-  background: var(--chilli);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .button-primary:hover:not(:disabled) {
-  background: var(--chilli-deep);
+  background: var(--accent-deep);
 }
 .button-plain {
   border-color: var(--ink);
@@ -41,7 +42,7 @@
 }
 .button-quiet:hover:not(:disabled) {
   color: var(--ink);
-  text-decoration-color: var(--chilli);
+  text-decoration-color: var(--accent);
 }
 .button:disabled {
   opacity: 0.45;
@@ -68,27 +69,30 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border-bottom: 1.5px solid var(--line-strong);
+  padding-inline: 18px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--sheet);
   transition: border-color 0.2s;
 }
 .field-box:focus-within {
-  border-color: var(--chilli);
-  box-shadow: 0 1.5px 0 var(--chilli);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
 }
 .field-box input,
 .field-box select {
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   padding: 6px 0;
   border: 0;
   border-radius: 0;
   outline: 0;
   background: transparent;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
 }
 .field-box input::placeholder,
 .composer textarea::placeholder {
-  color: #85776a;
+  color: #7d6847;
   opacity: 1;
 }
 .field-box input[type='number'] {
@@ -110,9 +114,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  padding: 12px 16px;
+  padding: 12px 18px;
+  border-radius: 16px;
   background: var(--chilli-wash);
   color: var(--chilli-deep);
+  --ink: var(--chilli-deep);
+  --ink-soft: var(--chilli-deep);
 }
 .problem p {
   flex: 1 1 200px;
@@ -120,19 +127,21 @@
 
 .stepper {
   display: inline-grid;
-  grid-template-columns: 38px 30px 38px;
+  grid-template-columns: 38px 28px 38px;
   align-items: center;
+  overflow: hidden;
   border: 1.5px solid var(--ink);
+  border-radius: 999px;
 }
 .stepper button {
   display: grid;
   place-items: center;
-  height: 36px;
+  height: 34px;
   transition: background-color 0.15s;
 }
 .stepper button:hover:not(:disabled) {
   background: var(--ink);
-  color: var(--paper);
+  color: #fff;
 }
 .stepper button:disabled {
   opacity: 0.4;
@@ -158,7 +167,7 @@
   color: inherit;
 }
 .dialog::backdrop {
-  background: rgb(35 28 24 / 0.55);
+  background: rgb(42 21 5 / 0.62);
   animation: appear 0.25s;
 }
 @keyframes appear {
@@ -169,6 +178,7 @@
 .dialog-small {
   width: min(460px, calc(100vw - 32px));
   margin: auto;
+  border-radius: var(--round);
 }
 .dialog-small[open] {
   animation: rise 0.3s var(--out);
@@ -195,6 +205,8 @@
   display: inline-block;
   width: 15px;
   height: 15px;
+  border-radius: 2px;
+  background: #fff; /* the label is always printed on white */
 }
 .vegmark rect {
   fill: none;
@@ -234,51 +246,66 @@
 /* Diet, allergies and budget */
 .diets {
   display: grid;
-  border-top: 1px solid var(--line);
+  gap: 10px;
 }
 .diet {
   position: relative;
   display: grid;
-  grid-template-columns: 76px 1fr 24px;
+  grid-template-columns: 72px 1fr 24px;
   align-items: center;
   gap: 18px;
-  padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 10px 22px 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--sheet);
   cursor: pointer;
-  transition: padding 0.35s var(--out);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
 }
 .diet input,
 .allergy input,
-.budget-pick input,
-.cities input {
+.pick input {
   position: absolute;
   opacity: 0;
 }
-.diet .photo {
-  height: 64px;
+.diet .katori {
+  transition: transform 0.7s var(--out);
 }
-.diet strong {
-  display: block;
-  font: 400 1.5rem/1.2 var(--display);
+.diet:hover .katori,
+.diet:has(:checked) .katori {
+  transform: rotate(40deg);
 }
 .diet span {
   color: var(--ink-soft);
+  line-height: 1.3;
 }
 .diet strong {
+  display: block;
   color: var(--ink);
+  font: 400 1.5rem/1.15 var(--display);
 }
 .diet .icon {
-  color: var(--chilli);
   opacity: 0;
   transform: scale(0.4);
   transition: all 0.3s var(--spring);
 }
-.diet:hover {
-  padding-left: 8px;
+.diet:hover,
+.allergy:hover,
+.pick:hover {
+  border-color: var(--ink);
 }
-.diet:has(:checked) {
-  padding-left: 14px;
-  background: var(--kraft);
+.diet:has(:checked),
+.allergy:has(:checked),
+.pick:has(:checked) {
+  --ink-soft: #d9c9a8;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.diet:has(:checked) strong {
+  color: var(--paper);
 }
 .diet:has(:checked) .icon {
   opacity: 1;
@@ -286,9 +313,8 @@
 }
 .diet:has(:focus-visible),
 .allergy:has(:focus-visible),
-.budget-pick:has(:focus-visible),
-.cities label:has(:focus-visible) {
-  outline: 2.5px solid var(--chilli);
+.pick:has(:focus-visible) {
+  outline: 2.5px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -300,27 +326,29 @@
 .allergies fieldset {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  padding: 1px;
-  background: var(--line);
+  gap: 8px;
 }
 .allergy {
   position: relative;
-  padding: 12px 14px;
-  background: var(--paper);
+  padding: 11px 18px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--sheet);
   line-height: 1.3;
   cursor: pointer;
   transition:
     background-color 0.2s,
+    border-color 0.2s,
     color 0.2s;
-}
-.allergy strong {
-  display: block;
-  font-weight: 600;
 }
 .allergy span {
   color: var(--ink-soft);
   font-size: 0.9375rem;
+}
+.allergy strong {
+  display: block;
+  width: fit-content;
+  font-weight: 600;
 }
 .allergy strong::after {
   display: block;
@@ -333,19 +361,6 @@
   transform-origin: left;
   transition: transform 0.3s var(--out);
 }
-.allergy strong {
-  width: fit-content;
-}
-.allergy:hover {
-  background: var(--sheet);
-}
-.allergy:has(:checked) {
-  background: var(--ink);
-  color: var(--paper);
-}
-.allergy:has(:checked) span {
-  color: #cdbfae;
-}
 .allergy:has(:checked) strong::after {
   transform: none;
 }
@@ -356,7 +371,7 @@
   gap: 16px;
 }
 .other-allergy .button {
-  margin-top: 32px;
+  margin-top: 36px;
 }
 .terms {
   display: flex;
@@ -367,7 +382,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px 4px 14px;
+  padding: 4px 8px 4px 16px;
+  border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
 }
@@ -376,6 +392,7 @@
 }
 
 .budgets fieldset,
+.picks,
 .cities {
   display: flex;
   flex-wrap: wrap;
@@ -384,27 +401,51 @@
 .cities legend {
   margin-bottom: 8px;
 }
-.budget-pick,
-.cities label {
+.pick {
   position: relative;
-  padding: 9px 18px 8px;
+  padding: 9px 20px 8px;
   border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
   font-weight: 500;
   cursor: pointer;
   transition:
     background-color 0.2s,
     color 0.2s;
 }
-.budget-pick:hover,
-.cities label:hover {
-  border-color: var(--ink);
-}
-.budget-pick:has(:checked),
-.cities label:has(:checked) {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
 .budgets .field {
-  max-width: 220px;
+  max-width: 240px;
+}
+
+/* Something to paste elsewhere */
+.copy-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #1c0f05;
+  color: #fff3d6;
+}
+.copy-box pre {
+  margin: 0;
+  padding: 16px 20px;
+  overflow-x: auto;
+  font: 0.875rem/1.55 var(--mono);
+}
+.copy-box pre:focus-visible {
+  outline-offset: -4px;
+}
+.copy-box button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+}
+.copy-box button:hover {
+  color: #f7bf4b;
+}
+.copy-box :focus-visible {
+  outline-color: #f7bf4b;
+  outline-offset: -4px;
 }

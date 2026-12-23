@@ -2,7 +2,7 @@ import type { OrderOut } from '@twiggy/schemas';
 import { describe, expect, it } from 'vitest';
 import { countdown, inr, listed } from '../src/lib/format';
 import { cancelSeconds, rideProgress, stageProgress } from '../src/orders/progress';
-import { photoOf } from '../src/lib/photos';
+import { foodOf } from '../src/lib/dishes';
 
 const at = (minute: number) => Date.UTC(2026, 11, 23, 8, minute);
 const order = (extra: Partial<OrderOut>): OrderOut =>
@@ -32,16 +32,15 @@ describe('order progress', () => {
   });
 });
 
-describe('words and photos', () => {
+describe('words and drawings', () => {
   it('writes amounts, lists and times the way people do', () => {
     expect([inr(343), inr(300.6), inr(12000)]).toEqual(['₹343', '₹300.60', '₹12,000']);
     expect(listed(['a', 'b', 'c'], 'or')).toBe('a, b or c');
     expect(countdown(272)).toBe('4:32');
   });
-  it('finds a photo for a size or a dish with its restaurant, and none for an unknown dish', () => {
-    expect(photoOf('Pav Bhaji (Special) from Urban Junction 109')?.small).toBe(
-      '/food/pav-bhaji-small.webp',
-    );
-    expect(photoOf('Moon Soup')).toBeNull();
+  it('draws a size, or a dish with its restaurant, and nothing for an unknown dish', () => {
+    expect(foodOf('Pav Bhaji (Special) from Urban Junction 109')).toEqual(foodOf('Pav Bhaji'));
+    expect(foodOf('Pav Bhaji')?.kind).toBe('pair');
+    expect(foodOf('Moon Soup')).toBeNull();
   });
 });

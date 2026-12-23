@@ -1,6 +1,5 @@
 import type { ChatOption } from '@twiggy/schemas';
-import { photoOf } from '../lib/photos';
-import { DishPhoto } from '../ui/food';
+import { Katori } from '../ui/katori';
 
 /** "Pav Bhaji (Special) from Urban Junction 109, ₹168.90, 42 min" in its parts. */
 function partsOf(label: string) {
@@ -31,7 +30,7 @@ export function Options({
               <button type="button" disabled={!active} onClick={() => onPick(option.say)}>
                 {parts ? (
                   <>
-                    {photoOf(option.label) && <DishPhoto name={option.label} />}
+                    <Katori name={option.label} />
                     <span className="option-dish">{parts.dish}</span>
                     <span className="option-place">
                       {parts.place}, {parts.eta}

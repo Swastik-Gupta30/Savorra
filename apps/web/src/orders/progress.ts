@@ -16,6 +16,14 @@ export const headline = (status: Status): string =>
 export const stageIndex = (status: Status): number =>
   STAGES.findIndex((stage) => stage.status === status);
 
+/** The colour an order's page turns: green, then the stove, the road at dusk, and the door. */
+export function toneOf(status: Status): string {
+  if (status === 'PREPARING') return 'tone-mirch';
+  if (status === 'OUT_FOR_DELIVERY') return 'tone-neel';
+  if (status === 'DELIVERED') return 'tone-haldi';
+  return status === 'CANCELLED' ? 'tone-kraft' : 'tone-leaf';
+}
+
 /** How far the current stage has got, from 0 to 1. */
 export function stageProgress(order: OrderOut, now: number): number {
   const since = Date.parse(order.timeline.at(-1)?.at ?? order.placed_at);

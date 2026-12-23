@@ -6,24 +6,31 @@ import { Conversation } from '../chat/conversation';
 import { ApiError, api, messageOf } from '../lib/api';
 import { dayOf, inr } from '../lib/format';
 import { useGenie } from '../lib/genie';
-import { useKitchen } from '../lib/kitchen';
-import { useTitle } from '../lib/router';
+import { isFinished, useKitchen } from '../lib/kitchen';
+import { Link, useTitle } from '../lib/router';
 import { useAccount } from '../lib/session';
+import { toneAt } from '../lib/tones';
 import { currentCard } from '../lib/turns';
 import { useNow } from '../lib/use-now';
+import { headline, toneOf } from '../orders/progress';
 import { Button, Confirm, Dialog, Problem } from '../ui/controls';
-import { DishPhoto, VegMark } from '../ui/food';
+import { VegMark } from '../ui/food';
 import { Icon } from '../ui/icons';
+import { Katori } from '../ui/katori';
 
 /** The main screen: talking to Genie on one side, what is being ordered on the other. */
 export function Table() {
   const { turns, startOver, loading } = useGenie();
-  const { cart } = useKitchen();
+  const { cart, orders } = useKitchen();
   const [showCart, setShowCart] = useState(false);
   const [showChats, setShowChats] = useState(false);
   const card = currentCard(turns, cart, useNow(5_000, turns.length > 0));
   const summary = cartSummary(cart);
   const started = turns.length > 0;
+  // On its way, whoever ordered it, and not already on screen as the latest reply
+  const coming = Object.values(orders).findLast(
+    (order) => !isFinished(order) && order.code !== turns.at(-1)?.order?.code,
+  );
   useTitle('');
 
   return (
@@ -54,20 +61,29 @@ export function Table() {
               <CartBar cart={cart} summary={summary} />
             </button>
           )}
+          {!summary && coming && (
+            <Link href={`/orders/${coming.code}`} className={`order-bar ${toneOf(coming.status)}`}>
+              <span className="cart-bar-what">
+                {headline(coming.status)}
+                <small>{coming.restaurant.name}</small>
+              </span>
+              <strong>{coming.eta_minutes_remaining} min</strong>
+            </Link>
+          )}
           <Composer
             placeholder={started ? 'Change something, or ask' : 'Paneer under ₹300, no nuts'}
           />
         </div>
       </main>
 
-      <aside className="table-cart" aria-label="Your cart">
+      <aside className="table-cart tone-leaf" aria-label="Your cart">
         <Cart card={card} />
       </aside>
       <Dialog
         open={showCart}
         onClose={() => setShowCart(false)}
         label="Your cart"
-        className="cart-sheet"
+        className="cart-sheet tone-leaf"
       >
         <button
           type="button"
@@ -87,11 +103,6 @@ export function Table() {
 function CartBar({ cart, summary }: { cart: CartOut; summary: string }) {
   return (
     <>
-      <span className="cart-bar-photos">
-        {cart.items.slice(0, 3).map((item) => (
-          <DishPhoto key={item.dish_id} name={item.name} />
-        ))}
-      </span>
       <span className="cart-bar-what">
         {summary}
         <small>{cart.restaurant?.name}</small>
@@ -156,8 +167,8 @@ function Opening() {
         {problem && <Problem onRetry={load}>{problem}</Problem>}
         {!found && !problem && <div className="page-loading" aria-busy="true" />}
         <ul className="nearby-dishes">
-          {dishes.map((dish) => (
-            <NearbyDish key={dish.dish_id} dish={dish} />
+          {dishes.map((dish, index) => (
+            <NearbyDish key={dish.dish_id} dish={dish} tone={toneAt(index)} />
           ))}
         </ul>
         {found && dishes.length === 0 && (
@@ -180,7 +191,7 @@ function asksFor(hour: number): string[] {
   return [now, 'Kuch meetha chahiye', 'Surprise me'];
 }
 
-function NearbyDish({ dish }: { dish: Found }) {
+function NearbyDish({ dish, tone }: { dish: Found; tone: string }) {
   const { add } = useKitchen();
   const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle');
   const [conflict, setConflict] = useState<string | null>(null);
@@ -207,8 +218,8 @@ function NearbyDish({ dish }: { dish: Found }) {
     }
   };
   return (
-    <li>
-      <DishPhoto name={dish.name} large />
+    <li className={`dish ${tone}`}>
+      <Katori name={dish.name} />
       <div className="nearby-about">
         <h3>
           <VegMark type={dish.veg_type} />

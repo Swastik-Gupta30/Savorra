@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -193,6 +194,29 @@ export function Problem({ children, onRetry }: { children: ReactNode; onRetry?: 
           Try again
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Text to paste somewhere else, such as a key or an address. */
+export function CopyBox({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2_000);
+    } catch {
+      // Without clipboard access the text can still be selected by hand.
+    }
+  };
+  return (
+    <div className="copy-box">
+      <pre tabIndex={0}>{text}</pre>
+      <button type="button" onClick={() => void copy()} aria-label={`Copy the ${label}`}>
+        <Icon name={copied ? 'check' : 'copy'} size={18} />
+        <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+      </button>
     </div>
   );
 }

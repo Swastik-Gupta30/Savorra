@@ -1,27 +1,42 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, api, messageOf } from '../lib/api';
-import type { Allergen, Diet } from '../lib/diet';
-import { photoOf } from '../lib/photos';
+import { ALLERGENS, type Allergen, type Diet } from '../lib/diet';
+import { inr } from '../lib/format';
 import { Link, navigate, useTitle } from '../lib/router';
 import { useSession, type SignUp } from '../lib/session';
+import type { Tone } from '../tiffin/live';
+import { PackingTiffin } from '../tiffin/packing';
 import { AllergyChoice, BudgetChoice, DietChoice } from '../ui/choices';
 import { Button, Field, Problem } from '../ui/controls';
-import { DishPhoto } from '../ui/food';
 import { Icon } from '../ui/icons';
 import { Sprig, Wordmark } from '../ui/sprig';
 
 const STEPS = ['diet', 'allergies', 'address', 'budget', 'account'] as const;
-const PHOTOS = {
-  diet: 'Veg Thali',
-  allergies: 'Peanut Chikki',
-  address: 'Masala Dosa',
-  budget: 'Pav Bhaji',
-  account: 'Gulab Jamun',
+const COLOURS: Record<(typeof STEPS)[number], Tone> = {
+  diet: 'leaf',
+  allergies: 'mirch',
+  address: 'neel',
+  budget: 'haldi',
+  account: 'leaf',
+};
+const EATS: Record<Diet, string> = {
+  nonveg: 'everything',
+  eggetarian: 'eggetarian',
+  veg: 'vegetarian',
+  jain: 'jain',
 };
 
-/** Food first and the password last: by then the account is worth having. */
+/** "no peanuts +2" */
+function without(allergens: readonly Allergen[], other: readonly string[]): string {
+  const names = ALLERGENS.filter((a) => allergens.includes(a.allergen)).map((a) => a.name);
+  const [first, ...more] = [...names.map((name) => name.toLowerCase()), ...other];
+  if (!first) return 'no allergies';
+  return `no ${first}${more.length > 0 ? ` +${more.length}` : ''}`;
+}
+
+/** Food first and the password last: by then the tiffin is worth keeping. */
 export function Onboarding() {
-  useTitle('Set your table');
+  useTitle('Pack your tiffin');
   const { signUp } = useSession();
   const [at, setAt] = useState(0);
   const [cities, setCities] = useState<string[]>([
@@ -49,12 +64,6 @@ export function Onboarding() {
       () => {},
     );
   }, []);
-  // Load the next question's photo while this one is being answered.
-  useEffect(() => {
-    const following = STEPS[at + 1];
-    const photo = following && photoOf(PHOTOS[following]);
-    if (photo) new Image().src = photo.large;
-  }, [at]);
   // Screen readers continue at the new question instead of at a button that has gone.
   useEffect(() => {
     if (at === 0) return;
@@ -84,12 +93,25 @@ export function Onboarding() {
     }
   };
 
+  // Each answer is engraved on its own tier. An open question has an empty one.
+  const picky = allergens.length + other.length > 0;
+  const answers = [
+    diet ? EATS[diet] : '',
+    at > 1 || picky ? without(allergens, other) : '',
+    address.city,
+    budget !== null ? inr(budget) : at > 3 ? 'no limit' : '',
+  ];
   const back = at === 0 ? undefined : () => setAt(at - 1);
   const shared = { heading, back };
   return (
     <div className="split onboarding">
-      <div className="split-photo">
-        <DishPhoto key={step} name={PHOTOS[step]} large eager />
+      <div className={`split-scene tone-${COLOURS[step]}`}>
+        <PackingTiffin
+          words={answers}
+          packed={Math.min(at + 1, 4)}
+          lid={step !== 'account' ? 'off' : busy ? 'shut' : 'above'}
+          tone={COLOURS[step]}
+        />
       </div>
       <main className="split-form">
         <header>
@@ -141,7 +163,7 @@ export function Onboarding() {
               <fieldset className="cities">
                 <legend>City</legend>
                 {cities.map((city) => (
-                  <label key={city}>
+                  <label key={city} className="pick">
                     <input
                       type="radio"
                       name="city"
@@ -188,8 +210,8 @@ export function Onboarding() {
         {step === 'account' && (
           <Step
             {...shared}
-            title="Your table is set"
-            about="Last thing: a name to call you by, and a way back in."
+            title="Your tiffin is packed"
+            about="Last thing: a name for the lid, and a way back in."
           >
             <form onSubmit={(event) => void next(event)}>
               {problem && (

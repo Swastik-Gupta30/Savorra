@@ -7,7 +7,6 @@ import { useAccount, useSession } from './lib/session';
 import { Login, Welcome } from './screens/welcome';
 import { Onboarding } from './screens/onboarding';
 import { Orders } from './screens/orders';
-import { Photos } from './screens/photos';
 import { Settings } from './screens/settings';
 import { Table } from './screens/table';
 import { Track } from './screens/track';
@@ -18,7 +17,6 @@ import { Wordmark } from './ui/sprig';
 export function App() {
   const path = usePath();
   const { account } = useSession();
-  if (path === '/photos') return <Photos />;
   if (account === undefined) return <div className="page-loading is-full" aria-busy="true" />;
   if (account === null) {
     if (path === '/login') return <Login />;
@@ -76,7 +74,7 @@ function Masthead({ path }: { path: string }) {
   const { addresses } = useAccount();
   const home = addresses.find((address) => address.is_default);
   return (
-    <header className="masthead">
+    <header className="masthead tone-leaf">
       <Link href="/" aria-label="Twiggy, home">
         <Wordmark />
       </Link>
