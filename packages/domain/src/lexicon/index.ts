@@ -187,7 +187,7 @@ const CUISINES: readonly (readonly [string, string])[] = [
 const COURSES: readonly (readonly [readonly Course[], string])[] = [
   [
     ['snack'],
-    'snacks?|chaat|(?:shaam|sham) (?:ka nashta|ke liye|ko)|(?:chai|tea) ke saath|with (?:my |some )?(?:chai|tea)',
+    'snacks?|chaat|(?:late|mid) ?night(?: snacks?| bhookh)?|(?:shaam|sham) (?:ka nashta|ke liye|ko)|(?:chai|tea) ke saath|with (?:my |some )?(?:chai|tea)',
   ],
   [['breakfast'], 'breakfast|nashta|tiffin|subah ka (?:nashta|khana)'],
   [['main'], 'main course|mains'],

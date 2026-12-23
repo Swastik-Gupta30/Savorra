@@ -1,11 +1,19 @@
-import { parseAllergens } from '@twiggy/domain/lexicon';
-import type { CartOut, DishOut, PreviewOut } from '@twiggy/schemas';
+import { parseAllergens, type Course } from '@twiggy/domain/lexicon';
+import {
+  MEAL_COURSES,
+  type CartOut,
+  type DishOut,
+  type Meal,
+  type PreviewOut,
+} from '@twiggy/schemas';
 import type { Edit } from './reading';
 import {
   MAX_QUANTITY,
   askWhichRestaurant,
   closedPlace,
   distinct,
+  fitsMeal,
+  isOpen,
   markSeen,
   matchesOf,
   nothingFits,
@@ -298,13 +306,17 @@ async function cantOrder(t: Turn, refusal: Refusal): Promise<Outcome> {
 export async function newRequest(t: Turn, mode: Mode): Promise<Outcome> {
   const { ledger } = t.state;
   if ((ledger.quantity ?? 1) > MAX_QUANTITY) return tooMany(t, ledger.quantity ?? 0);
-  const answer = await search(t);
+  // "Surprise me" in the morning is about breakfast. Later rules still apply, and so does every limit.
+  const forNow = isOpen(ledger) ? await search(t, { ...ledger, courses: mealCourses(t) }) : null;
+  const fits = forNow?.ok && matchesOf(t, forNow.data).length > 0;
+  const answer = fits ? forNow : await search(t);
   if (!answer.ok) return refused(answer);
   const found = answer.data;
   if (ledger.restaurant && !found.applied_filters.restaurant_id)
     return askWhichRestaurant(t, found);
 
   const matches = matchesOf(t, found);
+  if (fits && !t.reading.another) t.opening.push(say(t, ...FOR_NOW[t.meal]));
   const [best] = matches;
   if (!best) {
     const place = found.name_matches.find((m) => m.exact);
@@ -428,6 +440,26 @@ function tooMany(t: Turn, wanted: number): Outcome {
 // ---------- Asking what to eat ----------
 
 /** The one question Genie asks when it has nothing to go on. The options are really available. */
+type Wording = readonly [en: string, hi: string];
+const MEAL_NAME: Readonly<Record<Meal, Wording>> = {
+  breakfast: ['Breakfast', 'Nashta'],
+  lunch: ['Lunch', 'Lunch'],
+  snack: ['A snack', 'Snacks'],
+  dinner: ['Dinner', 'Dinner'],
+  late: ['Late-night snack', 'Late-night snack'],
+};
+const FOR_NOW: Readonly<Record<Meal, Wording>> = {
+  breakfast: ["It's morning, so here is a breakfast.", 'Subah hai, toh yeh raha nashta.'],
+  lunch: ["It's lunchtime, so here is a proper meal.", 'Lunch ka time hai, toh yeh raha khana.'],
+  snack: [
+    "It's snack time, so here is something small.",
+    'Shaam hai, toh kuch halka-phulka snack.',
+  ],
+  dinner: ["It's dinnertime, so here is a proper meal.", 'Dinner ka time hai, toh yeh raha khana.'],
+  late: ["It's late, so here is something small.", 'Raat ho gayi hai, toh kuch chhota sa.'],
+};
+const mealCourses = (t: Turn): Course[] => [...MEAL_COURSES[t.meal]];
+
 export async function askFood(t: Turn, intro = ''): Promise<Outcome> {
   const { state } = t;
   Object.assign(state.ledger, anyFood());
@@ -436,7 +468,10 @@ export async function askFood(t: Turn, intro = ''): Promise<Outcome> {
   const places = answer.data.results.filter((r) => !state.ledger.notCuisines.includes(r.cuisine));
   if (places.length === 0) return nothingFits(t, answer.data);
   const cuisines = [...new Set(places.map((r) => r.cuisine))].slice(0, 4);
-  const options = numbered(cuisines.map((c) => ({ label: c, say: c })));
+  const meal = places.some((r) => r.matching_dishes.some((d) => fitsMeal(t, d)))
+    ? [{ label: say(t, ...MEAL_NAME[t.meal]), say: MEAL_NAME[t.meal][0] }]
+    : [];
+  const options = numbered([...meal, ...cuisines.map((c) => ({ label: c, say: c }))].slice(0, 5));
   const { maxTotalInr } = state.ledger;
   return {
     decision: 'clarify',
@@ -445,8 +480,8 @@ export async function askFood(t: Turn, intro = ''): Promise<Outcome> {
       ...t.notes,
       say(
         t,
-        `What are you in the mood for? Open near you: ${listed(cuisines)}.${maxTotalInr === null ? ' A budget helps too.' : ''}`,
-        `Kya khane ka mann hai? Aapke paas khula hai: ${listed(cuisines, 'aur')}.${maxTotalInr === null ? ' Budget bhi bata sakte hain.' : ''}`,
+        `What are you in the mood for? ${meal.length > 0 ? `${MEAL_NAME[t.meal][0]}, or one of the cuisines open near you` : 'Open near you'}: ${listed(cuisines)}.${maxTotalInr === null ? ' A budget helps too.' : ''}`,
+        `Kya khane ka mann hai? ${meal.length > 0 ? `${MEAL_NAME[t.meal][1]}, ya aapke paas khule cuisines` : 'Aapke paas khula hai'}: ${listed(cuisines, 'aur')}.${maxTotalInr === null ? ' Budget bhi bata sakte hain.' : ''}`,
       ),
     ]
       .filter(Boolean)
@@ -465,6 +500,8 @@ export async function browse(t: Turn): Promise<Outcome> {
   if (ledger.restaurant && !found.applied_filters.restaurant_id)
     return askWhichRestaurant(t, found);
   let matches = matchesOf(t, found);
+  if (isOpen(ledger))
+    matches.sort((a, b) => Number(fitsMeal(t, b.dish)) - Number(fitsMeal(t, a.dish)));
   // "What's open? I like Dosa Junction 7": the favourite first, then the others.
   let everything = found;
   if (ledger.restaurant && /open|near|restaurants|places/i.test(t.message)) {

@@ -9,7 +9,12 @@ import { LIMITS, createAuth, parse, uuidParam } from './http';
 const DAY = 24 * 60 * 60;
 
 /** Genie's chat (docs/API_SPECIFICATION.md §4.7). Replies are an AI SDK UI message stream. */
-export function createChat(services: Services, config: ServerConfig, genie: Genie): Router {
+export function createChat(
+  services: Services,
+  config: ServerConfig,
+  genie: Genie,
+  now: () => Date,
+): Router {
   const chat = Router();
   const { accounts, conversations } = services;
   const { user, limit } = createAuth(services, config);
@@ -41,6 +46,7 @@ export function createChat(services: Services, config: ServerConfig, genie: Geni
       const { state, parts, calls } = await genie.runTurn({
         message,
         state: turn.state,
+        now: now(),
         token: key.token,
         mayUseModel: useReserve || (await mayUseModel(ctx)),
         quota: { take: (model) => quota.take(model, useReserve), report: quota.report },

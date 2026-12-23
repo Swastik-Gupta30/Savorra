@@ -44,7 +44,7 @@ export function createApp({
     '/api',
     express.json({ limit: '32kb', type: () => true }),
     createApi(services, config),
-    createChat(services, config, genie),
+    createChat(services, config, genie, now),
   );
 
   app.use('/mcp', createMcp(services, config));

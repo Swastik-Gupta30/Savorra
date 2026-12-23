@@ -150,8 +150,8 @@ describe('the web app', () => {
     await page.getByLabel('Password').fill('a short test sentence');
     await expectAccessible('the account question');
     await button('Create account').click();
-    await page.getByRole('heading', { name: 'What do you feel like, Asha?' }).waitFor();
-    await page.getByRole('heading', { name: /Open now near Home/ }).waitFor();
+    await page.getByRole('heading', { name: /, Asha\?$/ }).waitFor();
+    await page.getByRole('heading', { name: /near Home/ }).waitFor();
     await expectAccessible('an empty chat');
   });
 

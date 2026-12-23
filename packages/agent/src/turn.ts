@@ -1,4 +1,12 @@
-import type { CartOut, ChatData, Decision, OrderOut, PreviewOut, ToolName } from '@twiggy/schemas';
+import type {
+  CartOut,
+  ChatData,
+  Decision,
+  Meal,
+  OrderOut,
+  PreviewOut,
+  ToolName,
+} from '@twiggy/schemas';
 import type { Gateway } from './gateway';
 import type { Reading } from './reading';
 import type { ConversationState, Ledger, Option, Pick, Question } from './state';
@@ -8,6 +16,8 @@ import { inr, listed } from './words';
 /** Everything one turn works with. `state` is this turn's own copy, saved when it ends. */
 export interface Turn {
   message: string;
+  /** Which meal it is now, for suggestions. */
+  meal: Meal;
   state: ConversationState;
   reading: Reading;
   tools: ToolBox;

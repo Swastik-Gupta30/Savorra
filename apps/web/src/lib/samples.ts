@@ -1,5 +1,5 @@
 // Three real dishes and their real bills, for the sample order on the welcome page.
-// `tests/samples.test.ts` compares them with the dataset.
+// `tests/dishes.test.ts` compares them with the dataset.
 
 export interface Sample {
   short: string;

@@ -1,6 +1,6 @@
 import { createGroq } from '@ai-sdk/groq';
 import { parseAllergens } from '@twiggy/domain/lexicon';
-import type { ChatMessage } from '@twiggy/schemas';
+import { mealAt, type ChatMessage } from '@twiggy/schemas';
 import type { LanguageModel, UIMessageChunk } from 'ai';
 import {
   another,
@@ -55,6 +55,7 @@ export interface TurnRequest {
   message: ChatMessage;
   /** What the last turn saved. */
   state: unknown;
+  now: Date;
   /** The user's own short-lived key to /mcp. */
   token: string;
   quota: QuotaStore;
@@ -106,6 +107,7 @@ export function createGenie(
           state.language = reading.language;
         const t: Turn = {
           message: text,
+          meal: mealAt(request.now),
           state,
           reading,
           tools,
@@ -546,10 +548,18 @@ async function howLong(t: Turn): Promise<Outcome> {
   return askFood(t, depends);
 }
 
+const HELLO = {
+  breakfast: 'Good morning',
+  lunch: 'Good afternoon',
+  snack: 'Good evening',
+  dinner: 'Good evening',
+  late: 'Hi',
+} as const;
+
 async function smalltalk(t: Turn): Promise<Outcome> {
   const hello = say(
     t,
-    "Hi, I'm Genie. Tell me what you feel like eating, your budget or how fast you need it, and I'll set up the order for you to confirm.",
+    `${HELLO[t.meal]}, I'm Genie. Tell me what you feel like eating, your budget or how fast you need it, and I'll set up the order for you to confirm.`,
     'Namaste, main Genie hoon. Bataiye kya khana hai, budget kitna hai ya kitni jaldi chahiye. Main order taiyaar karungi, confirm aap karenge.',
   );
   const { preview } = t.state;

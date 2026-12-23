@@ -1,12 +1,19 @@
-import type { CartOut, ConversationOut, SearchOut } from '@twiggy/schemas';
+import {
+  MEAL_COURSES,
+  mealAt,
+  type CartOut,
+  type ConversationOut,
+  type SearchOut,
+} from '@twiggy/schemas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cart, cartSummary } from '../cart/cart';
 import { Composer } from '../chat/composer';
 import { Conversation } from '../chat/conversation';
-import { ApiError, api, messageOf } from '../lib/api';
+import { ApiError, api, messageOf, serverNow } from '../lib/api';
 import { dayOf, inr } from '../lib/format';
 import { useGenie } from '../lib/genie';
 import { isFinished, useKitchen } from '../lib/kitchen';
+import { OPENINGS } from '../lib/meals';
 import { Link, useTitle } from '../lib/router';
 import { useAccount } from '../lib/session';
 import { toneAt } from '../lib/tones';
@@ -117,12 +124,11 @@ function CartBar({ cart, summary }: { cart: CartOut; summary: string }) {
 
 type Found = SearchOut['results'][number]['matching_dishes'][number] & { place: string };
 
-/** One of each dish, mains first, all open and safe for this user. */
+/** One of each dish, all open and safe for this user. */
 function pickFor(results: SearchOut['results'], count: number): Found[] {
   const seen = new Set<string>();
   return results
     .flatMap((place) => place.matching_dishes.map((dish) => ({ ...dish, place: place.name })))
-    .sort((a, b) => Number(a.course === 'dessert') - Number(b.course === 'dessert'))
     .filter((dish) => !seen.has(dish.base_name) && seen.add(dish.base_name))
     .slice(0, count);
 }
@@ -131,24 +137,34 @@ function pickFor(results: SearchOut['results'], count: number): Found[] {
 function Opening() {
   const { user, addresses } = useAccount();
   const { say, busy } = useGenie();
-  const [found, setFound] = useState<SearchOut | null>(null);
+  const [found, setFound] = useState<SearchOut['results'] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const home = addresses.find((address) => address.is_default);
+  const [meal] = useState(() => mealAt(new Date(serverNow())));
+  const opening = OPENINGS[meal];
 
   const load = () => {
     setProblem(null);
-    api
-      .get<SearchOut>('/restaurants?sort=rating&limit=10')
-      .then(setFound, (error: unknown) => setProblem(messageOf(error)));
+    const best = '/restaurants?sort=rating&limit=10';
+    // What suits the hour comes first, and other dishes fill up a short list.
+    Promise.all([
+      api.get<SearchOut>(`${best}&course=${MEAL_COURSES[meal].join(',')}`),
+      api.get<SearchOut>(best),
+    ]).then(
+      (lists) => setFound(lists.flatMap((list) => list.results)),
+      (error: unknown) => setProblem(messageOf(error)),
+    );
   };
-  useEffect(load, [home?.address_id]);
-  const dishes = useMemo(() => pickFor(found?.results ?? [], 5), [found]);
+  useEffect(load, [home?.address_id, meal]);
+  const dishes = useMemo(() => pickFor(found ?? [], 5), [found]);
 
   return (
     <div className="opening">
-      <h1>What do you feel like, {user.display_name.split(' ')[0]}?</h1>
+      <h1>
+        {opening.title}, {user.display_name.split(' ')[0]}?
+      </h1>
       <ul className="opening-asks">
-        {asksFor(new Date().getHours()).map((ask) => (
+        {opening.asks.map((ask) => (
           <li key={ask}>
             <button type="button" disabled={busy} onClick={() => say(ask)}>
               {ask}
@@ -159,9 +175,10 @@ function Opening() {
 
       <section className="nearby">
         <h2>
-          Open now near {home?.label ?? 'you'}
+          {opening.dishes} near {home?.label ?? 'you'}
           <small>
-            Everything here fits your diet and allergies. Prices include GST, delivery and fees.
+            Open now. Everything here fits your diet and allergies. Prices include GST, delivery and
+            fees.
           </small>
         </h2>
         {problem && <Problem onRetry={load}>{problem}</Problem>}
@@ -177,18 +194,6 @@ function Opening() {
       </section>
     </div>
   );
-}
-
-function asksFor(hour: number): string[] {
-  const now =
-    hour < 11
-      ? 'A light breakfast, quick'
-      : hour < 16
-        ? 'Lunch for two under ₹600'
-        : hour < 23
-          ? 'Something light and spicy, within 40 minutes'
-          : 'Late-night snack under ₹250';
-  return [now, 'Kuch meetha chahiye', 'Surprise me'];
 }
 
 function NearbyDish({ dish, tone }: { dish: Found; tone: string }) {

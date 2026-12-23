@@ -1,4 +1,4 @@
-import type { DishOut } from '@twiggy/schemas';
+import { MEAL_COURSES, type DishOut } from '@twiggy/schemas';
 import { anyFood, type Ledger, type Option, type Pick } from './state';
 import type { Answer, Input, Output } from './tools';
 import { call, numbered, optionList, priced, say, sayPick, type Outcome, type Turn } from './turn';
@@ -72,6 +72,17 @@ export function matchesOf(t: Turn, found: Found, ledger: Ledger = t.state.ledger
         ),
     );
 }
+
+/** The user left the food to Genie: they named no dish, kind of food, restaurant or order of preference. */
+export const isOpen = (l: Ledger): boolean =>
+  l.dishes.length + l.cuisines.length + l.courses.length + l.tags.length === 0 &&
+  l.restaurant === null &&
+  l.spiceMin === null &&
+  l.spiceMax === null &&
+  !(l.nonVeg || l.quick || l.cheapest);
+
+export const fitsMeal = (t: Turn, { course }: { course: DishOut['course'] }): boolean =>
+  MEAL_COURSES[t.meal].includes(course);
 
 /** A dish in any size, at one restaurant. */
 const sameDish = (d: DishOut) => `${d.restaurant_id} ${d.base_name}`;
