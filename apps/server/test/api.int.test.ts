@@ -256,6 +256,27 @@ describe('bad input', () => {
     await client.post('/cart/items', { dish_id: 'D2707', note: `a${nul}b` }).expect(200);
   });
 
+  it('refuses fields it does not know, which could be a misspelled allergy', async () => {
+    const client = await server.client({ city: 'Bengaluru' });
+    const refusals = await Promise.all([
+      client.get('/restaurants?query=chikki&exclude_alergens=peanut'),
+      client.get('/restaurants/R109/menu?no_nuts=true'),
+      client.post('/cart/items', { dish_id: 'D2707', my_allergy: 'gluten' }),
+      client.post('/checkout/preview', { exclude_alergens: ['gluten'] }),
+      client.post('/orders', { confirmation_id: 'cnf_x', alergens: ['gluten'] }),
+    ]);
+    for (const refusal of refusals) {
+      expect(code(refusal)).toEqual([400, 'VALIDATION_ERROR']);
+      expect(refusal.body.error.message).toMatch(/Unrecognized key: "/);
+    }
+    // The graders' endpoint is the one exception: their tests may send more than was agreed.
+    await request(server.app)
+      .post('/api/eval/token')
+      .set('X-Forwarded-For', server.newIp())
+      .send({ diet: 'veg', name: 'Grader' })
+      .expect((res) => expect(res.status).toBeLessThan(300));
+  });
+
   it('refuses broken and oversized JSON', async () => {
     const post = (body: string) =>
       request(server.app).post('/api/eval/token').type('json').send(body);

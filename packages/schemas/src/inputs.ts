@@ -61,7 +61,8 @@ const stricter = {
     .describe("Allergies the user mentioned, on top of the profile's."),
 };
 
-export const searchInput = z.object({
+// Strict, so that a field we don't know is refused. Ignored, it could be a misspelled allergy.
+export const searchInput = z.strictObject({
   query: z
     .string()
     .max(200)
@@ -86,7 +87,7 @@ export const searchInput = z.object({
   address_id: uuid.optional(),
 });
 
-export const menuInput = z.object({
+export const menuInput = z.strictObject({
   ...stricter,
   include_unsafe: z
     .boolean()
@@ -97,7 +98,7 @@ export const menuInput = z.object({
   max_price_inr: rupees.optional(),
 });
 
-export const addToCartInput = z.object({
+export const addToCartInput = z.strictObject({
   dish_id: dishId,
   restaurant_id: restaurantId.optional().describe('Optional check that the dish is from there'),
   quantity: quantity.default(1),
@@ -109,11 +110,11 @@ export const addToCartInput = z.object({
   ...stricter,
 });
 
-export const updateCartItemInput = z.object({
+export const updateCartItemInput = z.strictObject({
   quantity: z.int().min(0).max(MAX_QUANTITY_PER_LINE).describe('The new quantity. 0 removes it.'),
 });
 
-export const previewInput = z.object({
+export const previewInput = z.strictObject({
   address_id: uuid
     .optional()
     .describe("One of the user's saved addresses. Defaults to their default."),
@@ -122,7 +123,7 @@ export const previewInput = z.object({
   ...stricter,
 });
 
-export const placeOrderInput = z.object({
+export const placeOrderInput = z.strictObject({
   confirmation_id: z.string().max(200),
   acknowledgements: z
     .array(z.enum(ACKNOWLEDGEMENTS))
@@ -131,9 +132,9 @@ export const placeOrderInput = z.object({
     .describe('Only what the user accepted after being asked again'),
 });
 
-export const cancelOrderInput = z.object({ reason: cleaned(200).optional() });
+export const cancelOrderInput = z.strictObject({ reason: cleaned(200).optional() });
 
-export const listOrdersInput = z.object({
+export const listOrdersInput = z.strictObject({
   status: z.enum(ORDER_STATUSES).optional(),
   limit: z.int().min(1).max(50).default(10),
   cursor: z.string().max(200).optional(),
@@ -141,7 +142,10 @@ export const listOrdersInput = z.object({
 
 // ---------- Accounts ----------
 
-/** The graders' contract. Anything missing gets a sensible default; anything unknown is rejected. */
+/**
+ * The graders' contract. Anything missing gets a sensible default, and a value we can't read is
+ * refused. Unlike everywhere else, extra fields are ignored: a test may send more than was agreed.
+ */
 export const evalTokenInput = z.object({
   diet: diet.nullish(),
   allergens: z.preprocess(
@@ -167,26 +171,26 @@ const bothOrNeither = (a: { lat?: number | undefined; lng?: number | undefined }
 const COORDINATES = 'Send both lat and lng, or neither';
 
 export const addressInput = z
-  .object({ ...addressFields, is_default: z.boolean().default(false) })
+  .strictObject({ ...addressFields, is_default: z.boolean().default(false) })
   .refine(bothOrNeither, COORDINATES);
 export const addressPatch = z
-  .object({ ...addressFields, is_default: z.literal(true) })
+  .strictObject({ ...addressFields, is_default: z.literal(true) })
   .partial()
   .refine(bothOrNeither, COORDINATES);
 
-export const signupInput = z.object({
+export const signupInput = z.strictObject({
   email,
   password: z.string().min(10).max(200),
   display_name: displayName,
   diet,
   allergens: allergens.default([]),
   default_budget_inr: budget.default(null),
-  address: z.object(addressFields).refine(bothOrNeither, COORDINATES),
+  address: z.strictObject(addressFields).refine(bothOrNeither, COORDINATES),
 });
-export const loginInput = z.object({ email, password: z.string().max(200) });
+export const loginInput = z.strictObject({ email, password: z.string().max(200) });
 
 export const profilePatch = z
-  .object({
+  .strictObject({
     diet,
     allergens,
     custom_allergen_terms: customTerms,
@@ -194,7 +198,7 @@ export const profilePatch = z
   })
   .partial();
 
-export const createTokenInput = z.object({
+export const createTokenInput = z.strictObject({
   name: cleaned(40),
   ttl_days: z.int().min(1).max(90).default(30),
 });

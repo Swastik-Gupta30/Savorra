@@ -46,7 +46,7 @@ export const TOOLS = {
       'that fit the request but are unsafe for this user, so you can explain why. If the user named a ' +
       'restaurant and no name_matches entry has exact: true, ask which one they meant: similar names ' +
       'are different restaurants.',
-    input: searchInput.strict(),
+    input: searchInput,
     output: searchOut,
     annotations: READ,
   },
@@ -56,7 +56,7 @@ export const TOOLS = {
       "Get a restaurant's menu, checked against this user's diet and allergens. Unsafe dishes are left " +
       'out unless include_unsafe is true. recommended lists the top-rated safe dishes, worked out from ' +
       'ratings: use it when the user wants whatever the restaurant recommends.',
-    input: menuInput.extend({ restaurant_id: restaurantId }).strict(),
+    input: menuInput.extend({ restaurant_id: restaurantId }),
     output: menuOut,
     annotations: READ,
   },
@@ -67,14 +67,14 @@ export const TOOLS = {
       "Refused if the dish conflicts with the user's diet or allergens, or if the restaurant is closed " +
       'or does not deliver to them. A cart holds dishes from one restaurant: to switch, ask the user ' +
       'first, then set replace_cart to true.',
-    input: addToCartInput.strict(),
+    input: addToCartInput,
     output: cartOut,
     annotations: { ...WRITE, idempotentHint: false },
   },
   update_cart_item: {
     title: 'Change a quantity',
     description: 'Set the quantity of a dish that is in the cart. 0 removes it.',
-    input: updateCartItemInput.extend({ dish_id: dishId }).strict(),
+    input: updateCartItemInput.extend({ dish_id: dishId }),
     output: cartOut,
     annotations: { ...WRITE, idempotentHint: true },
   },
@@ -102,7 +102,7 @@ export const TOOLS = {
       'ordered yet: show the user the items, total, delivery time and address, and get a clear yes ' +
       'before place_order. If required_acknowledgements is not empty, ask a second time and repeat the ' +
       'total.',
-    input: previewInput.strict(),
+    input: previewInput,
     output: previewOut,
     annotations: { ...WRITE, idempotentHint: false },
   },
@@ -113,7 +113,7 @@ export const TOOLS = {
       'said yes to that preview. Refused if the id is unknown, expired or already used, or if anything ' +
       'changed since the preview: then preview again and ask the user again. Pass acknowledgements only ' +
       'if the preview required them and the user agreed a second time.',
-    input: placeOrderInput.strict(),
+    input: placeOrderInput,
     output: orderOut,
     annotations: { ...WRITE, destructiveHint: true, idempotentHint: false },
   },
@@ -130,7 +130,7 @@ export const TOOLS = {
     title: 'Cancel an order',
     description:
       'Cancel an order. Only possible while its status is PLACED or ACCEPTED, before the kitchen starts.',
-    input: cancelOrderInput.extend({ order_id: orderId }).strict(),
+    input: cancelOrderInput.extend({ order_id: orderId }),
     output: orderOut,
     annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
   },
@@ -148,7 +148,7 @@ export const TOOLS = {
     description:
       "List the user's recent orders, newest first. usuals are the orders they repeat most, with " +
       'whether each is still safe and can be ordered right now.',
-    input: listOrdersInput.extend({ limit: z.int().min(1).max(20).default(5) }).strict(),
+    input: listOrdersInput.extend({ limit: z.int().min(1).max(20).default(5) }),
     output: myOrdersOut,
     annotations: READ,
   },
