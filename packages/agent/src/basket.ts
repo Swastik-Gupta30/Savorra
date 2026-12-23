@@ -1057,7 +1057,7 @@ async function removeUnsafe(t: Turn, cart: CartOut): Promise<Outcome | null> {
     say:
       `${words} ${say(t, 'Nothing was ordered.', 'Kuch bhi order nahi hua hai.')}` +
       (options.length > 0
-        ? ` ${say(t, `From ${place} you could have:`, `${place} se yeh le sakte hain:`)}\n${optionList(options)}`
+        ? ` ${say(t, `From ${place} you could have (prices before GST and fees):`, `${place} se yeh le sakte hain (GST aur fees alag):`)}\n${optionList(options)}`
         : ''),
     options,
     question: { about: options.length > 0 ? 'choice' : 'food' },

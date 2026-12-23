@@ -239,6 +239,14 @@ describe('nothing is ordered without a clear yes', () => {
     expect(await orders()).toEqual([]);
   });
 
+  it.concurrent('is patient when the user hesitates or only says thanks', async () => {
+    const { say, orders } = await app.genie(veg);
+    await say('masala dosa');
+    const reply = await say('thanks');
+    expect(reply.text).toBe('No rush. Your order (₹300.60) is still waiting for your yes.');
+    expect(await orders()).toEqual([]);
+  });
+
   it.concurrent('takes "yes but make it two" as a change, not a yes', async () => {
     const { say, orders } = await app.genie(veg);
     await say('masala dosa');

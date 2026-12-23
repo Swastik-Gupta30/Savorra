@@ -314,7 +314,12 @@ function noteRequests(t: Turn, plan: Plan): void {
 }
 
 /** The model's wording, with the parts that must stay exact added by code. */
-const withNextStep = (t: Turn, words: string, { preview, options = [] }: Outcome): string => {
+const withNextStep = (t: Turn, reply: string, { preview, options = [] }: Outcome): string => {
+  // The user picks from this list by name, and a model once turned a custard into "custody".
+  const words = reply.replace(/^\s*(\d+)[.)].*$/gm, (line, n: string) => {
+    const option = options[Number(n) - 1];
+    return option ? `${n}. ${option.label}` : line;
+  });
   if (preview) return /confirm/i.test(words) ? words : `${words} ${confirmText(t)}`;
   return options.length > 0 && !/^\s*1[.)]/m.test(words)
     ? `${words}\n${optionList(options)}`
@@ -515,9 +520,16 @@ async function smalltalk(t: Turn): Promise<Outcome> {
     "Hi, I'm Genie. Tell me what you feel like eating, your budget or how fast you need it, and I'll set up the order for you to confirm.",
     'Namaste, main Genie hoon. Bataiye kya khana hai, budget kitna hai ya kitni jaldi chahiye. Main order taiyaar karungi, confirm aap karenge.',
   );
+  const { preview } = t.state;
   if (t.state.turn > 0)
     return {
-      say: say(t, 'Happy to help. Anything else you would like?', 'Khushi hui. Aur kuch chahiye?'),
+      say: preview
+        ? say(
+            t,
+            `No rush. Your order (${inr(preview.totalInr)}) is still waiting for your yes.`,
+            `Koi jaldi nahi. Aapka order (${inr(preview.totalInr)}) aapki "haan" ka intezaar kar raha hai.`,
+          )
+        : say(t, 'Happy to help. Anything else you would like?', 'Khushi hui. Aur kuch chahiye?'),
       question: t.state.question,
       options: t.state.options,
     };

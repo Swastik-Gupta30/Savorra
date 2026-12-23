@@ -203,12 +203,23 @@ describe('replies written by a language model', () => {
     ['a wrong price', 'Masala Dosa (Large) for just ₹99! Confirm?'],
     ['a claim that it was ordered', 'Your order is placed: Masala Dosa (Large), ₹300.60.'],
     ['a missing total', 'Masala Dosa (Large) it is. Confirm?'],
+    ['a claim that it is ready', 'Your Masala Dosa (Large) is ready, ₹300.60. Confirm?'],
   ])('uses the template instead of %s', async (_case, bad) => {
     brain.narrate = () => bad;
     const { say } = await app.genie(veg);
     const reply = await say('masala dosa');
     expect(reply.text).toContain('Total **₹300.60**');
     expect(reply.text).not.toContain(bad);
+  });
+
+  it('puts the exact names back into a list the model misspelled', async () => {
+    brain.narrate = () =>
+      'Gulab Jamun (Regular), ₹179.40 with GST and fees.\n1. Gulab Jaman (Regular)\n2. Fruit Custody\nShall I confirm it?';
+    const { say } = await app.genie(veg);
+    const { text, options } = await say('gulab jamun');
+    expect(options).toHaveLength(2);
+    for (const { n, label } of options) expect(text).toContain(`\n${n}. ${label}\n`);
+    expect(text).not.toMatch(/Jaman|Custody/);
   });
 
   it('keeps an allergy warning even if the model leaves it out', async () => {
