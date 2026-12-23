@@ -272,6 +272,17 @@ describe('open questions', () => {
     expect(reply.text).not.toContain('safe');
   });
 
+  it('does not pass on what the model only guessed', async () => {
+    // Both were really said by a model. No menu here mentions oil, or how heavy a dish is.
+    brain.narrate = () => "Idli Sambar is light, so it won't make you sleepy. ₹444.45 in total.";
+    brain.delegate = () => 'It has a moderate amount of oil, so it is not heavy.';
+    const { say } = await app.genie(veg);
+    expect((await say('idli sambar')).text).not.toMatch(/light|sleepy/);
+    const reply = await say('is this heavy?');
+    expect(reply.text).not.toMatch(/oil|not heavy/);
+    expect(reply.text).toContain('spice 0/5');
+  });
+
   it('prices the cart again when the model added something, and still waits for a yes', async () => {
     brain.delegate = (_prompt, step) =>
       step === 0

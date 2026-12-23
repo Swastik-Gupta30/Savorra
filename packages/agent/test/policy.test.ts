@@ -104,6 +104,9 @@ describe('ask or act', () => {
 
     ['my usual', fresh, 'usual'],
     ['track my order', fresh, 'track'],
+    ['is the second one heavy?', card, 'delegate'],
+    ['dusra wala kaisa hai?', card, 'delegate'],
+    ['what can I give my kid who hates spice?', fresh, 'browse'],
     ['how long will it take?', { orderCode: 'TW-7K3QF1' }, 'track'],
     ['how long will it take?', card, 'when'],
     ['kitni der lagegi', fresh, 'when'],

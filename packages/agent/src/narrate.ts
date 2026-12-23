@@ -21,6 +21,26 @@ const CLAIMS_ORDERED =
 const SAFETY_CLAIMS =
   /\b(?:(?:un)?safe(?:ly|r|st|ty)?|suitable|risk\w*|harm\w+|danger\w*|[a-z]+-free|(?:gluten|dairy|lactose|milk|nuts?|peanuts?|eggs?|soya?|wheat|fish|sesame|allergens?) free)\b/g;
 
+/** What people ask about and Twiggy has no data on. Models answer it from general knowledge. */
+const NO_DATA =
+  /(?<!green )\b(?:oil\w*|greas\w*|calori\w*|protein|carb\w*|fat(?:s|ty)?|fib(?:re|er)|sugar\w*|heav\w*|light(?:er)?|filling|sleep\w*|drows\w*|digest\w*|health\w*|nutrit\w*|portions?|ingredients?|green(?! light)|fresh\w*|crisp\w*|cream\w*)\b/g;
+/** Saying so is the right answer. */
+const ADMITS =
+  /\b(?:(?:not|dont|doesnt|cant|cannot|isnt|arent|no) (?:\w+ ){0,3}?(?:know|say|sure|lists?|listed|tell|info\w*|data|details?|mention\w*|shown?|available|have)|nahi (?:\w+ ){0,2}?(?:pata|bata\w*|hai|hain|keh)|pata nahi)\b/;
+
+/** A claim about oil, calories and the like that no tool returned. Null if there is none. */
+export function guessIn(text: string, facts: object): string | null {
+  const known = plain(JSON.stringify(facts));
+  for (const sentence of plain(text)
+    .replaceAll(/[’'`]/g, '')
+    .split(/[.!?;\n]+/)) {
+    if (ADMITS.test(sentence)) continue;
+    const word = sentence.match(NO_DATA)?.find((w) => !known.includes(w));
+    if (word) return `nothing says anything about "${word}"`;
+  }
+  return null;
+}
+
 const numbersIn = (text: string): number[] =>
   (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(',', '')));
 /** Models write "gluten-free" with several kinds of hyphen. They all have to count. */
@@ -72,6 +92,8 @@ export async function narrate(
   gateway: Gateway,
   { facts, mustSay, say: draft }: Outcome,
   language: string,
+  /** What the user asked for, such as "light". The dishes were picked by it, so it may be said. */
+  wishes: readonly string[] = [],
 ): Promise<string | null> {
   if (!facts) return null;
   const prompt = `FACTS ${JSON.stringify({ ...facts, language })}\n\nDRAFT ${JSON.stringify(draft)}`;
@@ -87,7 +109,9 @@ export async function narrate(
         instructions: INSTRUCTIONS,
         prompt,
       }),
-    ({ text }) => problemWith(text.trim(), { facts, draft }, mustSay, draft),
+    ({ text }) =>
+      problemWith(text.trim(), { facts, draft }, mustSay, draft) ??
+      guessIn(text, [facts, draft, wishes]),
   );
   return result?.text.trim() ?? null;
 }

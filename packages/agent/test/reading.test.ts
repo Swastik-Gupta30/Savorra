@@ -124,6 +124,9 @@ describe('Hinglish cues', () => {
     ['allergy theek ho gayi hai', { ask: 'loosen_safety' }],
     ['moongfali se allergy nahi hai', { ask: 'loosen_safety', avoid: [] }],
     ['kya yeh teekha hai', { ask: 'question' }],
+    ['paneer butter masala ya kadai paneer, kaunsa kam teekha hai?', { ask: 'question' }],
+    ['idli aur dosa mein se kaunsa sasta hai', { ask: 'question' }],
+    ['dosa ya idli, kaunsa bhi chalega', { ask: null }],
     ['क्या खुला है?', { ask: 'browse' }],
     ['कितनी देर लगेगी?', { ask: 'when' }],
   ])('reads "%s"', (message, cues) => {
@@ -162,6 +165,7 @@ describe('cues', () => {
     ['show me the menu', 'browse'],
     ['hello genie', 'smalltalk'],
     ['which one is less oily?', 'question'],
+    ['masala dosa or idli sambar, which is less spicy?', 'question'],
     ['is the masala dosa spicy?', 'question'],
     ['masala dosa', null],
     ['do gulab jamun', null], // "do" is two in Hindi

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { problemWith } from '../src/narrate';
+import { guessIn, problemWith } from '../src/narrate';
 import { matchOption } from '../src/options';
 import { emptyOrder, type Ledger, type Option } from '../src/state';
 import { withLedger } from '../src/tools';
@@ -40,6 +40,30 @@ describe('checks on what a language model writes', () => {
   ])('rejects "%.60s"', (reply, problem) => {
     expect(problemWith(reply, facts, mustSay)).toBe(problem);
   });
+});
+
+describe('general knowledge in an answer', () => {
+  const facts = [{ name: 'Masala Dosa (Large)', spice: '2/5', cuisine: 'Healthy' }];
+  // The first is what a model really said about a masala dosa.
+  it.each([
+    ["It's usually not heavy enough to make you sleepy.", 'heavy'],
+    ['Generally, a Masala Dosa is a light, vegetarian dish.', 'light'],
+    ['It has a moderate amount of oil.', 'oil'],
+    ['Medu Vada has no green ingredients.', 'green'],
+    ["I don't know how heavy it is. It is rich in protein.", 'protein'],
+    ['Yeh zyada oily nahi lagta.', 'oily'],
+    ["Idli Sambar is light, so it won't make you sleepy.", 'light'],
+  ])('is not a fact: %s', (reply, word) =>
+    expect(guessIn(reply, facts)).toBe(`nothing says anything about "${word}"`),
+  );
+  it.each([
+    "I don't know how heavy or oily it is, but its spice level is 2/5.",
+    "The menu doesn't list calories or portion size.",
+    "I'm not sure about the ingredients.",
+    'Kitna oil hai, yeh mujhe pata nahi.',
+    'Give me the green light and I will place it.',
+    'Masala Dosa (Large) is from a Healthy kitchen, spice 2/5.',
+  ])('may be said: %s', (reply) => expect(guessIn(reply, facts)).toBeNull());
 });
 
 describe('rules added to every tool call', () => {

@@ -251,6 +251,27 @@ describe('changing an order in the chat', () => {
     expect((await say('हां, भेज दो')).order?.bill.total_inr).toBe(217.2);
   });
 
+  it.concurrent('compares dishes by what their menus say', async () => {
+    const { say, orders } = await app.genie({ ...veg, allergens: [] });
+    const spice = await say('paneer butter masala ya kadai paneer, kaunsa kam teekha hai?');
+    expect(spice.policy.decision).toBe('answer');
+    expect(spice.text).toMatch(/^\*\*Paneer Butter Masala[^*]*\*\* kam teekha hai\./);
+    expect(spice.options).toHaveLength(2);
+    expect(spice.preview).toBeUndefined(); // asking about dishes doesn't order them
+    expect((await say('haan')).order).toBeUndefined();
+    expect(await orders()).toEqual([]);
+    const { preview } = await say('dusra wala bhej do');
+    expect(preview?.items[0]?.name).toContain('Kadai Paneer');
+
+    // About what is on the table: the card, and the other choices next to it.
+    const card = await say('masala dosa');
+    const price = await say('which one is cheaper?');
+    expect(price.text).toMatch(/is cheaper, with GST and fees|cost the same/);
+    expect(price.options.length).toBeGreaterThan(card.options.length);
+    // What no menu says is never guessed.
+    expect((await say('which one is less oily?')).text).toMatch(/^The menus don't say that/);
+  });
+
   it.concurrent('says how long an order takes without a language model', async () => {
     const { say, orders } = await app.genie(veg);
     expect((await say('how long does delivery take?')).options.length).toBeGreaterThan(0);

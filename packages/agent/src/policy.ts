@@ -103,7 +103,8 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
   if (r.ask === 'orders') return plan('answer', 'orders', 'You asked for your orders');
   if (r.command === 'usual') return plan('act', 'usual', 'You asked for your usual');
 
-  if (r.optionIndex !== null)
+  // "Is the second one heavy?" asks about it. It doesn't choose it.
+  if (r.optionIndex !== null && r.ask !== 'question')
     return options.at(r.optionIndex > 0 ? r.optionIndex - 1 : r.optionIndex)
       ? plan('act', 'pick', 'You picked an option')
       : plan('clarify', 'ask_reference', 'There is no such option on the table');

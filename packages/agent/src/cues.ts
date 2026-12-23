@@ -96,7 +96,7 @@ const ASKS: readonly (readonly [Ask, string])[] = [
     // The words in the middle are kept: "any nut free options" says something about allergies.
     'browse',
     '(?:what|whats|which|any|show|list|see|give)(?<kept>(?: \\w+){0,3}) (?:open|options|choices|restaurants?|places|available|nearby|menu)(?: near me| nearby| now| right now| there)?|' +
-      'what (?:can i|do you|all do you)(?: \\w+)? (?:get|have|order|eat|offer|serve|sell|recommend|suggest)|whats (?:good|nice|new|hot)|do you have|(?:other |my )?options',
+      'what (?:can i|do you|all do you)(?: \\w+)? (?:get|have|give|feed|order|eat|offer|serve|sell|recommend|suggest)|whats (?:good|nice|new|hot)|do you have|(?:other |my )?options',
   ],
   ['browse', 'kaun ?(?:sa|si|se)?(?<kept>(?: \\w+){0,3}) khul[aei](?: hain?)?'],
   [
@@ -138,6 +138,9 @@ const CUISINES: readonly (readonly [string, string])[] = [
 /** A comparison or a question about food, not an order. */
 const QUESTION =
   /^(?:so |and |ok )?(?:kya (?:yeh|woh|ise|isme|usme|is mein)|yeh kaisa|kyun|kyu|(?:isme|usme|is mein)(?!.* (?:mat|nahi|na)(?!\p{L}))|is|are|does|do (?:you|they|these|those|i|we)(?! have)|did|will|which|why|how|tell me|describe|compare|explain|whats the difference|what is|whats in(?! my| the cart)|difference)\b/u;
+/** "Dosa ya idli, kaunsa halka hai?" asks about both dishes, and "dusra wala kaisa hai?" about one. Neither orders anything. */
+const ASKS_ABOUT =
+  /(?<!\p{L})kais[aei] (?:hai|hain|rahega|rahegi|lagega)(?!\p{L})|(?<!\p{L})(?:or|ya|vs|versus|mein se)(?!\p{L}).*(?<!\p{L})(?:which|what|kaun ?(?:s[aie])?|konsa)(?! bhi)(?!\p{L})/u;
 /** Words that change nothing. Negations and contrasts must never be added. */
 const CHATTER =
   '(?:bahut |zor se |badi )*(?:bhookh (?:lagi|lag rahi)(?: hai)?|bhookha|bhookhi)|badhiya|mast|zabardast|mazedaar|swadisht|' +
@@ -181,7 +184,7 @@ export function readCues(message: string): Cues {
   };
   if (GREETING.test(text)) return { ask: 'smalltalk', ...nothing, orderCode: null, rest: '' };
 
-  const isQuestion = QUESTION.test(text);
+  const isQuestion = QUESTION.test(text) || ASKS_ABOUT.test(text);
   const wantsFood = WANTS_FOOD.test(text);
   let orderCode: string | null = null;
   text = text.replace(ORDER_CODE, (_all, code: string) => {

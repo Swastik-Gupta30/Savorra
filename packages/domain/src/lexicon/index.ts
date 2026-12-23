@@ -375,7 +375,8 @@ export function parseRequest(message: string): ParsedRequest {
   );
   s.take(
     '(?:not|no|non|without)(?: too| very| so| any)? (?:spicy|spice)|mild|kam (?:spicy|mirch)|' +
-      `mirch (?:bahut |thoda )?kam|bina mirch(?: ke)?|(?:zyada |bahut |itna )?(?:spicy|mirch) ${DONT}`,
+      `mirch (?:bahut |thoda )?kam|bina mirch(?: ke)?|(?:zyada |bahut |itna )?(?:spicy|mirch) ${DONT}|` +
+      `(?:hates?|dislikes?|(?:cant|cannot|can not) (?:handle|take|stand|eat|have|tolerate)|(?:dont|do not|doesnt|does not) (?:like|eat|want|enjoy)) (?:any )?(?:spices?|spicy)(?: food| things| stuff)?`,
     spice(null, 1),
   );
   s.take('(?:a (?:little|bit|little bit)|slightly|medium|thoda(?: sa)?|halka) spicy', () => {

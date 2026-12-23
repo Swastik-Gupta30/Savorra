@@ -19,6 +19,7 @@ import {
   tidyCart,
   usual,
 } from './basket';
+import { compare } from './compare';
 import { delegate } from './delegate';
 import { createGateway, type LlmCall, type QuotaStore } from './gateway';
 import { narrate } from './narrate';
@@ -142,7 +143,7 @@ export function createGenie(
         const outcome = await carryOut(t, plan, action);
         let words = outcome.say;
         if (config.narration === 'llm' && outcome.facts) {
-          const phrased = await narrate(gateway, outcome, state.language);
+          const phrased = await narrate(gateway, outcome, state.language, state.ledger.tags);
           if (phrased) words = withNextStep(t, phrased, outcome);
           else degraded ||= !gateway.reached('narrate');
         }
@@ -386,7 +387,7 @@ async function carryOut(t: Turn, plan: Plan, action: CardAction | null): Promise
     case 'when':
       return howLong(t);
     case 'delegate':
-      return delegate(t);
+      return (await compare(t)) ?? delegate(t);
     case 'smalltalk':
       return smalltalk(t);
     case 'nonsense':
