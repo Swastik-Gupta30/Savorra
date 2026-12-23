@@ -222,6 +222,17 @@ describe('replies written by a language model', () => {
     expect(text).not.toMatch(/Jaman|Custody/);
   });
 
+  it('starts a new line after a list, and asks if the model forgot to', async () => {
+    brain.narrate = () => 'Gulab Jamun (Regular), ₹179.40 with GST and fees.\n1. One\n2. Two';
+    const { say } = await app.genie(veg);
+    expect((await say('gulab jamun')).text).toMatch(/min\n\nTap Confirm or say yes to order\.$/);
+    brain.narrate = () =>
+      'Nothing arrives in 15 min. Gulab Jamun (Regular) from Dosa Junction 7 takes 28 min, for ₹179.40.';
+    const reply = await say('something in 15 minutes');
+    expect(reply.options.length).toBeGreaterThan(0);
+    expect(reply.text).toMatch(/\n\nW[^\n]*\?$/);
+  });
+
   it('keeps an allergy warning even if the model leaves it out', async () => {
     brain.narrate = () => 'Pani Puri (Regular), ₹120.60 with GST and fees. Shall I confirm it?';
     const { say } = await app.genie({ ...veg, allergens: ['peanut'] });

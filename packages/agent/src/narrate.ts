@@ -1,4 +1,4 @@
-import { generateText } from 'ai';
+import { generateText, type LanguageModel } from 'ai';
 import type { Gateway } from './gateway';
 import type { Outcome } from './turn';
 
@@ -8,21 +8,27 @@ const INSTRUCTIONS = `You are Genie, the food-ordering assistant of Twiggy, a de
 - Use only the names and numbers in FACTS, exactly as written. Never add a price, a time, a dish, a restaurant, a taste or a claim about ingredients.
 - Keep everything in must_mention, in your own words. Allergy notes matter most: repeat what they say, and never call a dish safe or unsafe yourself.
 - Give the total once, and say that it includes GST and fees.
-- You are suggesting food, and nothing is ordered yet. Never say or imply that an order was placed, that food is ready or that it is on its way. If FACTS has an order, end by asking the customer to confirm it.
+- You are suggesting food, and nothing is ordered yet, so say "How about …" or "I'd go for …". Never say or imply that an order was placed or is ready, or that food is on its way. If FACTS has a total, end by asking the customer to confirm.
+- What a dish contains is an allergy warning, never something the customer asked for. If the dish they asked for isn't available, start with that and not with "Sure".
 - Keep numbered options as they are, each on its own line.
 - Ask at most one question. At most 70 words, not counting the options.
 - If language is hinglish, write Hinglish in Latin letters. Otherwise plain Indian English.`;
 
 const CLAIMS_ORDERED =
-  /\b(?:order(?:ed)?(?: is| has been| was|'s)? (?:placed|confirmed|complete)|(?:i've|i have|we've|have) (?:placed|ordered)|has been placed|on (?:its|the) way|successfully|(?:is|are) ready|order ho gaya|order kar diya)\b/i;
+  /\b(?:order(?:ed)?(?: is| has been| was|'s)? (?:placed|confirmed|complete)|(?:i've|i have|we've|have) (?:placed|ordered)|has been placed|on (?:its|the) way|successfully|(?:is|are) ready|ready for you|order ho gaya|order kar diya)\b/i;
 
 /** A verdict on safety. Only code may give one, because only code has checked. */
 const SAFETY_CLAIMS =
-  /\b(?:(?:un)?safe(?:ly|r|st|ty)?|suitable|risk\w*|harm\w+|danger\w*|[a-z]+-free)\b/g;
+  /\b(?:(?:un)?safe(?:ly|r|st|ty)?|suitable|risk\w*|harm\w+|danger\w*|[a-z]+-free|(?:gluten|dairy|lactose|milk|nuts?|peanuts?|eggs?|soya?|wheat|fish|sesame|allergens?) free)\b/g;
 
 const numbersIn = (text: string): number[] =>
   (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replaceAll(',', '')));
-const plain = (text: string) => text.toLowerCase().replaceAll(/[*_\s]+/g, ' ');
+/** Models write "gluten-free" with several kinds of hyphen. They all have to count. */
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replaceAll(/[\u2010-\u2015\u2212]/g, '-')
+    .replaceAll(/[*_\s]+/g, ' ');
 
 /**
  * What is wrong with this reply? Every number must come from the facts, nothing may sound like an
@@ -50,6 +56,15 @@ export function problemWith(
 }
 
 /**
+ * Qwen may write only 1,000 tokens a minute, reasoning included. Asked for "low" reasoning, it spent
+ * a whole reply on it. It doesn't reason unless asked to, and phrasing doesn't need it.
+ */
+const effort = (model: LanguageModel) =>
+  /qwen/.test(typeof model === 'string' ? model : model.modelId)
+    ? { maxOutputTokens: 250 }
+    : ({ maxOutputTokens: 500, reasoning: 'low' } as const);
+
+/**
  * Lets a language model phrase a reply. It sees only facts prepared by code, never text written by a
  * restaurant, and its answer is checked before anyone sees it. Null means "use the template".
  */
@@ -68,8 +83,7 @@ export async function narrate(
         abortSignal,
         maxRetries: 0,
         temperature: 0.4,
-        maxOutputTokens: 500,
-        reasoning: 'low',
+        ...effort(model),
         instructions: INSTRUCTIONS,
         prompt,
       }),

@@ -21,9 +21,14 @@ describe('checks on what a language model writes', () => {
     expect(problemWith(advice, facts, mustSay)).toBe('"safest" is a safety claim of its own');
     const promise = 'Pani Puri is nut-free and costs ₹1,120.60. Feel free to confirm.';
     expect(problemWith(promise, facts, mustSay)).toBe('"nut-free" is a safety claim of its own');
+    for (const words of ['nut‑free', 'gluten free', 'dairy–free'])
+      expect(problemWith(`Pani Puri is ${words}, ₹1,120.60.`, facts, mustSay)).toMatch(
+        /free" is a/,
+      );
   });
 
   it.each([
+    ['Your order is ready to go: Pani Puri, ₹1,120.60', 'it sounds like an order was placed'],
     ['Pani Puri for ₹1,120.60, just ₹99 more for a drink', 'the number 99 is not in the facts'],
     ['Your order has been placed! Pani Puri, ₹1,120.60', 'it sounds like an order was placed'],
     ["I've ordered Pani Puri for ₹1,120.60", 'it sounds like an order was placed'],

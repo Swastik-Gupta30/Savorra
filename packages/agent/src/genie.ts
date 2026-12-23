@@ -320,10 +320,19 @@ const withNextStep = (t: Turn, reply: string, { preview, options = [] }: Outcome
     const option = options[Number(n) - 1];
     return option ? `${n}. ${option.label}` : line;
   });
-  if (preview) return /confirm/i.test(words) ? words : `${words} ${confirmText(t)}`;
-  return options.length > 0 && !/^\s*1[.)]/m.test(words)
-    ? `${words}\n${optionList(options)}`
-    : words;
+  const endsInList = /(?:^|\n)\s*\d+[.)][^\n]*\s*$/.test(words);
+  if (preview)
+    return /confirm/i.test(words)
+      ? words
+      : `${words.trimEnd()}${endsInList ? '\n\n' : ' '}${confirmText(t)}`;
+  if (options.length === 0) return words;
+  const complete = /^\s*1[.)]/m.test(words) ? words : `${words}\n${optionList(options)}`;
+  if (complete.includes('?')) return complete;
+  const ask =
+    options.length > 1
+      ? say(t, 'Would one of these do?', 'Inme se kuch chalega?')
+      : say(t, 'Would you like it?', 'Yeh chalega?');
+  return `${complete.trimEnd()}\n\n${ask}`;
 };
 
 async function carryOut(t: Turn, plan: Plan, action: CardAction | null): Promise<Outcome> {

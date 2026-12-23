@@ -216,7 +216,7 @@ const orderFacts = (
   notes: string[],
   options: Option[],
 ) => ({
-  situation: 'This order is ready but NOT placed. The customer has to confirm it.',
+  situation: 'A suggestion for the customer. Nothing is ordered unless they confirm it.',
   customer_said: t.message,
   restaurant: restaurant.name,
   items: items.map((i) => ({
