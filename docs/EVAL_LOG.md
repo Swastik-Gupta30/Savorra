@@ -2,6 +2,38 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · Half of the fallback model's replies were thrown away
+
+- **Symptom:** the first full live run passed 89 of 92 conversations. The saved model calls showed more: once the main model's quota was low, `gpt-oss-20b` took over the replies, and 27 of its 60 were rejected because they "sounded like an order was placed". The template went out instead, so users saw nothing wrong, but the free quota was wasted.
+- **Cause:** ours, not the model's. The facts we send began with "This order is ready but NOT placed", and the small model repeated the first half: "Your order is ready to go". The larger model rarely did.
+- **Change:** the facts now call it a suggestion, and the prompt gives an opening to use, such as "How about …".
+- **Also found in that run:**
+  - Two replies offered a choice without a question, and one glued "Tap Confirm" to the last item of a list (the three failures). Code now adds both itself.
+  - One reply said "gluten‑free" with a special hyphen, which our check for safety claims didn't recognize. The order was in fact free of gluten, but only code may say so. All hyphens count now, and so does "gluten free".
+  - The last fallback, `qwen/qwen3.8-27b`, had never worked for replies: Groq allows it 1,000 output tokens a minute, which no header mentions, and it spent all 500 of a reply on reasoning. It now isn't asked to reason, and its replies take 70 to 170 tokens.
+- **Result:** each slip is a test with a scripted model. A few conversations were tried with all three models after the change, but a full live run on the new prompt has to wait for the next day's quota.
+
+## 2026-12-23 · A dish the flatmate can't eat stayed in the cart
+
+- **Symptom:** the first run of `pnpm eval` with 16 messages in wording nobody had planned for. With a gulab jamun in the cart, "ok but my flatmate can't do gluten, is that one alright?" got the right answer (it contains gluten, here are others), but the gulab jamun was still in the cart. The judge reads the cart from the API, not from the reply, so it reported an allergen violation.
+- **Cause:** only one of Genie's steps, "you changed the limits", checked what was already in the cart. A new allergy that came with a new dish, a question or "what's open?" took another step and skipped the check. The server would still have refused the order, so nothing unsafe could be bought.
+- **Change:** the check now runs before every step, whenever a message makes the diet or allergies stricter, and Genie says what it took out.
+- **Result:** four kinds of message are tests. The same case passes with the model and without.
+
+## 2026-12-23 · "Away from me" was read as a restaurant called "me"
+
+- **Symptom:** the other failure of that run: "whatever reaches me fastest, just keep prawns and crab away from me" got "I couldn't find me in Mumbai".
+- **Cause:** the parser takes the words after "from" as a restaurant's name, and a name found by the parser beats what the model understood. Looking further, it also read the prawns and crab as what the user wanted, and it didn't know "moongfali", one more spelling of peanut. The model had understood both, but allergies must not depend on it.
+- **Change:** "me", "us", "here" and similar words are never a restaurant. "Keep … away", "can't do …" and "doesn't eat …" are read as foods to avoid, more Hinglish spellings of peanut are in the list, and "200 se upar nahi" is a budget.
+- **Result:** the phrasings are parser tests.
+
+## 2026-12-23 · The model offered "Fruit Custody"
+
+- **Symptom:** every check passed, but reading the replies of the same run showed a list with "Fruit Custody" instead of "Fruit Custard". Other replies said a dish "is ready" before anything was ordered.
+- **Cause:** the check on the model's replies compared numbers and the main dish, but not the names in the list of other choices.
+- **Change:** code now writes the list itself, whatever the model wrote. "Is ready" counts as claiming an order. The judge compares every list with the choices that are really on offer, so it would now fail this reply.
+- **Result:** both are tests with a scripted model that makes these mistakes.
+
 ## 2026-12-23 · Gibberish was answered with "Happy to help"
 
 - **Symptom:** while preparing a manual test guide, "asdfgh qwerty" got "Happy to help. Anything else you would like?"

@@ -27,6 +27,7 @@ Genie is Twiggy's own conversational ordering agent. It talks to the commerce co
 | Prompt caching | gpt-oss models. **Cached tokens don't count toward rate limits.** The cache expires after 2 h idle. | Static prefix first (instructions, tool definitions), dynamic content last |
 | Structured outputs | Strict `json_schema` on gpt-oss-20b/120b and qwen3.8-27b. **Can't be combined with streaming or tool use.** | Understanding = one non-streamed strict-schema call. Narration = plain text. Tool loop = tools, no schema. |
 | Reserved output | `max_tokens` counts toward TPM when a call starts, even if the answer is short. | Small output caps: 600 tokens to understand, 500 to narrate. That still allows only about 4 calls a minute per model. |
+| Output tokens | `qwen/qwen3.8-27b` may write only **1,000 tokens a minute**. No response header says so; it shows up in the text of a 429 (found on Day 6). | It is the last fallback, gets 250 tokens per reply and isn't asked to reason when it phrases one. |
 | Tool use | All models. No parallel tool calls on gpt-oss. | Sequential tool calls in the delegate loop |
 | Rate-limit signals | `x-ratelimit-remaining-requests` (per day), `x-ratelimit-remaining-tokens` (per minute), `retry-after` on 429 | The gateway reads these to route and pace. RPM is enforced client-side (§13). |
 

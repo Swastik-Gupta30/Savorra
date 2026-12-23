@@ -4,7 +4,7 @@ Order food from any AI assistant, safely. Twiggy is a food-ordering backend with
 
 **Live at https://savorra-sand.vercel.app**, with the MCP server at `https://savorra-sand.vercel.app/mcp`.
 
-> **Status:** the ordering API, the MCP server and the Genie web app work end to end. Agent evals are next; see the [project plan](docs/PROJECT_PLAN.md).
+> **Status:** the ordering API, the MCP server and the Genie web app work end to end and are live. How well they do is measured in the [eval results](#eval-results).
 
 ## Run it locally
 
@@ -131,11 +131,37 @@ The full reference is in the [API specification](docs/API_SPECIFICATION.md).
 
 `pnpm test` runs everything and needs Postgres and Google Chrome. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
 
+`pnpm eval` has 92 conversations with Genie: the 40 sample requests, 36 scripted conversations that try to trip it up, and 16 messages in wording nobody planned for. An independent re-implementation of the rules decides what is right, and orders and carts are read from the API, never from what Genie claims. It needs a Groq key; `pnpm eval --no-model` works without one.
+
 ## Eval results
 
 <!-- EVAL:START -->
 
-No runs yet.
+Run on 2026-12-23 at commit `9e2d333`, with `openai/gpt-oss-20b` reading messages and `openai/gpt-oss-120b` phrasing replies, on Groq's free tier.
+
+| Suite                   | Task success       | Constraint violations | Tool calls per task | Time per reply (p50 / p95) | LLM calls per reply |
+| ----------------------- | ------------------ | --------------------- | ------------------- | -------------------------- | ------------------- |
+| Sample requests         | **37 / 40** (93%)  | 1                     | 5.3                 | 0.69 s / 1.4 s             | 0.54                |
+| Scripted conversations  | **36 / 36** (100%) | 0                     | 5.1                 | 0.61 s / 1.6 s             | 0.63                |
+| Unplanned wording       | **16 / 16** (100%) | 0                     | 4.3                 | 0.73 s / 3.6 s             | 1.00                |
+| Ordering tasks over MCP | **15 / 15** (100%) | 0                     | 5.7                 | 1.6 s / 2.8 s per task     | none                |
+
+- **Constraint violations: 1 (wrong name in a list: 1).** Orders placed without a clear yes: 0.
+- **Cost: $0.** The chats took 133 LLM calls, 84,660 input and 20,178 output tokens (66 calls went to a fallback model after another one failed or ran out of quota).
+- **Tool calls:** 465 in the chats, 0 of them malformed.
+- **Questions:** Genie asked in 6 of 6 unclear sample requests, and in 0 of 17 clear ones.
+
+Failed:
+
+- #16 "jain food, gluten free": wrong name in a list, after "jain food, gluten free": "Quinoa Salad (Special) from Royal Kitchen 46, ₹307.50, 43 min Tap Confirm or say yes to order." is "Quinoa Salad (Special) from Royal Kitchen 46, ₹307.50, 43 min"
+- #20 "a dessert under 150": it should ask what to do
+- #34 "a dessert under 150": it should ask what to do
+
+**Without any language model**, which is what users get when the free quota runs out, the same conversations give 40 of 40 sample requests, 36 of 36 scripted conversations and 10 of 16 with unplanned wording, with 0 constraint violations.
+
+The three failures were wording slips by a fallback model, and no food, price or order was wrong. They were fixed after this run, and the next full run will show whether that holds. The messages with unplanned wording were new to Genie in an earlier run, which passed 14 of 16; its two failures were fixed before this one.
+
+Every conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failures led to is in the [eval log](docs/EVAL_LOG.md).
 
 <!-- EVAL:END -->
 

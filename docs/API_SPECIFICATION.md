@@ -358,8 +358,6 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | PATCH | `/api/admin/restaurants/:id` | `{is_open}`: close a restaurant live to show closed-restaurant rules and stale confirmations |
 | PATCH | `/api/admin/dishes/:id` | `{is_available?, price_inr?}`: change a price after preview to show `CONFIRMATION_STALE` |
 | GET | `/api/admin/content-flags` | Raw vs sanitized injected descriptions (Trust & Safety view) |
-| GET | `/api/evals/latest` | Latest eval report JSON (public, read-only; powers the dashboard) |
-| POST | `/api/eval/session` | Header `X-Eval-Harness-Key` (server secret, constant-time compare; the endpoint is disabled when `EVAL_HARNESS_KEY` is unset). Body `{user_id}` of an eval user. Sets a session cookie and marks the user `quota_class = reserved`, so the eval harness can drive Genie end to end. Graders never need this. |
 
 ## 5. Error catalog (shared by REST and MCP)
 

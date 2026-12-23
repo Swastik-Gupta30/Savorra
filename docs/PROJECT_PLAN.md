@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Days 0 to 5 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API, the web app), Day 6 next: evals and the fix loop. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 to 6 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API, the web app, evals and the fix loop), Day 7 next: extras, final docs and the backup video. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -34,7 +34,7 @@
 | Priority | Items |
 |---|---|
 | **Must** (contract + M1–M6) | `POST /api/eval/token`; MCP `/mcp` with the 8 contract tools, typed I/O schemas and per-user bearer auth; the confirmation protocol; commerce API (filters, ETA = prep + travel, lifecycle simulator, closed restaurants); auth and profiles with ownership; Genie (multi-turn, one clarifying question, preview + yes); guardrails in code (allergen, diet, > ₹2,000 re-ask, injection); eval script (≥ 25 intents, 5 metrics, README results); public deployment; public repo; README test-token instructions |
-| **Should** (G1–G3 + quality) | Streaming tool-call trace (G1), "your usual" memory (G2), SSE live tracking (G3); helper tools (`update_cart_item`, `clear_cart`, `get_profile`, `list_orders`); PAT settings page with client snippets; admin demo endpoints; replay cassettes in CI; hidden-style task simulator |
+| **Should** (G1–G3 + quality) | Streaming tool-call trace (G1), "your usual" memory (G2), SSE live tracking (G3); helper tools (`update_cart_item`, `clear_cart`, `get_profile`, `list_orders`); PAT settings page with client snippets; admin demo endpoints; hidden-style task simulator |
 | **Could** (bonus, up to +30) | **Hinglish** (lexicon + prompt, cheap) · **voice** via Groq Whisper (cheap, same key) · **time-of-day suggestions** (IST hour → breakfast/main/late-night restaurants, deterministic) · weather suggestions (Open-Meteo, keyless) · LLM generic agent nightly · eval dashboard page · MCP prompts/resources |
 | **Won't** (this round) | Real payments, multi-restaurant carts, group orders with multiple users, Postgres RLS, multi-instance scale-out, native apps |
 
@@ -61,7 +61,7 @@
 | **D3** | **MCP + first deploy** | 12 tools with schemas, annotations, instructions, error mapping and rate limits; MCP protocol suite green; scripted H01–H15 15/15; **deployed on Vercel** with Neon and an hourly uptime check; verified in Inspector, Claude Code and Claude Desktop |
 | **D4** | Genie core | Groq gateway (limiter, header tracking, fallbacks, templates), lexicon v2 + coverage, understanding call, ledger, policy engine, planner, confirmation state machine, narration with post-checks; `/api/chat` streaming |
 | **D5** | Web app | Chat with the visible trace (G1), live cart panel, preview card with the safety receipt, SSE tracking (G3), usuals (G2), settings (profile, addresses, PATs + snippets); Playwright smoke |
-| **D6** | Evals + fix loop | Harness, judges, cassettes, reports; first live run; fixes recorded in `EVAL_LOG.md`; README eval block; model comparison started |
+| **D6** | Evals + fix loop | Harness, judges, reports; live runs; fixes recorded in `EVAL_LOG.md`; README eval block |
 | **D7** | Bonus + polish | Voice (Whisper), Hinglish polish, time-of-day suggestions; delegate loop polish; docs final; backup video; walkthrough rehearsal |
 | Buffer | – | None with this deadline: cut from §11 instead. Final live eval run T-24 h before submission. |
 
@@ -75,7 +75,7 @@
 | `apps/server` | Express wiring, REST routes, MCP server (12 tools), SSE, rate limits, security headers, admin endpoints, `vercel.json` | 12 |
 | `packages/agent` | Groq gateway, understanding, ledger, policy, planner, state machine, templates, narration + post-checks, delegate loop, usuals | 18 |
 | `apps/web` | chat + trace, cart panel, preview card, tracking, settings, eval dashboard | 14 |
-| `packages/evals` | oracle port, differential test, harness, judges, scripted agent (H01–H15), cassettes, reports, README updater | 14 |
+| `packages/evals` | oracle port, differential test, harness, judges, scripted agent (H01–H15), reports, README updater | 14 |
 | Ops and docs | CI, deploy, monitoring, README, EVAL_LOG, video | 8 |
 | **Total** | | **≈ 104 h** (plus bonus ≈ 8 h) |
 
@@ -105,7 +105,7 @@ flowchart LR
 | # | Risk | P | I | Mitigation |
 |---|---|---|---|---|
 | R1 | Groq free-tier limits lower than designed, or a model deprecated | M | H | Planner-first (≈ 1–2 calls per order turn), limits read from headers, per-role model chains, templates. Day-1 check of the org's limits. |
-| R2 | Open-model JSON or tool-call flakiness | M | M | Strict `json_schema` on gpt-oss, zod validation + one repair, a capped delegate loop, cassettes for regression |
+| R2 | Open-model JSON or tool-call flakiness | M | M | Strict `json_schema` on gpt-oss, zod validation + one repair, a capped delegate loop, live evals |
 | R3 | Hidden tests phrase things unexpectedly or misuse tools | M | H | Forgiving inputs (synonyms, aliases, lowercase ids), actionable error hints, `summary` lines, scripted + LLM generic-agent simulation |
 | R4 | Cold start or exhausted free quota during grading | M | H | Small bundle, stateless MCP, uptime monitor, hourly database checks only, watch Vercel and Neon usage |
 | R5 | Ambiguity: enforce `open_hours`? | M | M | ADR-08 flag (off by default), behavior documented in the README |

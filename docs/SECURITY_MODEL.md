@@ -176,7 +176,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 `POST /api/eval/token` must be unauthenticated (it's the graders' contract), so anyone can create users and tokens.
 - **Limits**: 60/min per IP and 2,000/day globally. Eval users are flagged `is_eval`, expire after 7 days, and are deleted by the first token request of a later day (there is no scheduled job).
 - **No privilege**: eval tokens have ordinary scopes. They can't reach admin endpoints or Genie, and MCP runs no LLM, so minting tokens costs us DB rows, not quota.
-- **Genie for the eval harness** goes through `POST /api/eval/session`, which requires the server-secret header `X-Eval-Harness-Key` (constant-time compare; the endpoint is disabled when the key is unset). Graders don't need it.
+- **Genie for the eval harness** needs no way into the live site: the harness starts the app itself, on a database of its own (EVALUATION_PLAN §7).
 
 ### 4.9 Availability: rate limits and the Groq quota
 
@@ -203,7 +203,7 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 
 - **Logs**: only unexpected errors are logged, with the request id. Headers, bodies and query parameters are not, because a failed query's parameters can hold an email or a token hash (a test checks this). Client IPs are hashed in `rate_limits`, and those rows are deleted after 2 days. No chat text in application logs.
 - **Retention**: eval users purged after 7 days. Users can delete conversations. Audit rows keep redacted arguments only.
-- **Secrets**: `GROQ_API_KEY`, `DATABASE_URL` and `EVAL_HARNESS_KEY` live only in platform env vars. The repo ships `.env.example`. CI runs gitleaks, and GitHub push protection is on (the repo is public).
+- **Secrets**: `GROQ_API_KEY` and `DATABASE_URL` live only in platform env vars. The repo ships `.env.example`. CI runs gitleaks, and GitHub push protection is on (the repo is public).
 
 ## 5. Enforcement matrix with test ids
 

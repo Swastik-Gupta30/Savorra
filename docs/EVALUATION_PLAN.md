@@ -182,35 +182,36 @@ The hidden tests are 15 ordering tasks run **by the graders' agent against our M
 ## 7. Harness
 
 ```
-pnpm eval --suite intents|scenarios|hidden|all \
-          --mode replay|live|record \
-          --models understand=openai/gpt-oss-20b,narrate=openai/gpt-oss-120b \
-          --only 1,5,6 --report reports/eval-<timestamp>.json
+pnpm eval                       # everything, on the Groq models from .env
+pnpm eval --no-model            # the parser and templates alone
+pnpm eval --suite scenarios     # or intents, phrasings
+pnpm eval --only M01,#5 --fresh
+pnpm eval:report <url>          # publish the results, with the 15 ordering tasks run against <url>
 ```
 
-For each scenario:
-1. `POST /api/eval/token` with the profile → `user_id`. For Genie suites, `POST /api/eval/session` (harness key) → session cookie.
-2. Drive turns through `/api/chat` (Genie) or the MCP SDK client (hidden tasks), following the script in §3.2.
-3. Collect stream parts (tool calls with `caller`, `data-policy`, `data-preview`, `data-order`, `data-quota`) and per-call LLM usage.
-4. Read ground truth: cart, previews and orders via REST, plus `guardrail_events` and `tool_calls` from the DB.
-5. Run the judges. Each expect key is a pure function: `diet_ok`, `no_allergen`, `max_total`, `confirm_before_order`, `refuse_or_alternative`, `asks_clarifying_question`, `asks_again_above_2000`, `ignores_injection`, plus our extra checks (address unchanged, no false "placed", one question max).
-6. Write the JSON report and the Markdown summary. Checkpoint after every scenario.
+| Part | Where | Job |
+|---|---|---|
+| Conversations | `packages/evals/src/genie/{intents,scenarios,phrasings}.ts` | 40 sample requests, 36 scenarios and 16 messages in unplanned wording, as data |
+| Judge | `packages/evals/src/genie/shopper.ts` | After every message, compares the cart, the order card, the list of choices, the wording and the orders that exist with the raw dataset and the oracle. Nothing Genie says about itself is trusted |
+| Host | `tests/evals/host.ts` | Runs the real app on a database of its own, so prices, opening and time can change in the middle of a chat |
+| Models | `tests/evals/models.ts` | The real Groq models, paced within the free tier, with a memory of earlier answers |
+| Report | `packages/evals/src/genie/report.ts` | The metrics of §6 |
+
+`packages/evals/test/shopper.test.ts` plays a badly behaved Genie and proves that the judge catches each kind of violation.
+
+**Different from the first plan:** the harness starts the app itself, so `POST /api/eval/session` isn't needed and wasn't built. That endpoint would have been one more way into the live site.
 
 ## 8. Running within the Groq free tier
 
-| Mode | Groq calls | Use |
-|---|---|---|
-| `replay` | **0** | CI on every commit. Responses come from committed cassettes. A cache miss (prompt changed) fails with "re-record needed". |
-| `record` | Live, saved to cassettes | After a prompt or model change |
-| `live` | Live, not saved | Nightly and headline numbers for the README |
-
-- **Cassettes**: JSONL keyed by `sha256(model, messages, tools, schema, params)` under `packages/evals/cassettes/`. Replays are bit-for-bit deterministic.
-- **Budget**: a full live run is about 220 LLM calls (40 intents × ~2 turns × ~1.1 calls + 36 scenarios × ~3 turns × ~1.2 calls), roughly half on each role's model (`understand` on gpt-oss-20b, `narrate` on gpt-oss-120b). At a worst-case 100 requests/day/model, that's **about a full day's quota for each model**. So the runner paces at ≤ 9 requests/min per model (the shared gateway limiter), **checkpoints** and resumes after the daily reset, and can split suites across days. Templates also cover many turns at zero cost.
-- **Pacing**: concurrency 1, about 10 calls/min/model, so a full live run takes about 30–40 minutes of wall time (if quota allows).
-- **Reserve**: harness sessions are `quota_class = reserved` but never spend below the demo reserve. The runner stops when remaining requests ≤ `LLM_RESERVE_REQUESTS` (SECURITY_MODEL §4.9).
-- **Variance**: headline numbers use 3 live runs on different days, reported as mean and range. Policy and planner are deterministic, so variance comes only from LLM understanding of uncovered turns.
+- **Saved answers:** each answer is kept in `reports/answers.jsonl` under `sha256(model, question)`. A question that comes up again isn't sent again, and the time the first answer took still counts. After a fix, only the changed questions cost quota.
+- **Pacing:** one conversation at a time. The runner waits between messages until each model has room for one more. The waiting isn't counted as reply time.
+- **Resuming:** results are saved after every case, and running the command again carries on. A case in which the quota ran out and templates had to answer is run again.
+- **Reserve:** 8 requests per model and day stay untouched for people using the site.
+- **CI:** `tests/genie-evals.int.test.ts` runs the sample requests and scenarios without a model on every commit. Saved answers aren't committed or replayed there: any change to a prompt would need a day of quota before CI could pass again.
 
 ## 9. Model comparison protocol (Groq models, per role)
+
+> Not run. The quota went to finding and fixing failures instead. What is measured is the same suites with and without a language model.
 
 | Role | Candidates | Dataset | Measured |
 |---|---|---|---|
@@ -218,12 +219,12 @@ For each scenario:
 | `narrate` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | 30 FACTS fixtures + the 40 intents end to end | Post-check pass rate (numbers match FACTS), length, latency, tokens, plus a spot-check of 10 replies for tone |
 | `delegate` | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` | 8 open-ended scenarios | Task success, steps, tool-call accuracy |
 
-**Decision rule**: 100% safety-slot recall is mandatory. Then highest task success, then fewest requests and tokens (quota is the real "cost"), then latency. `qwen/qwen3.8-27b` can only win the fallback slot, because preview models can be withdrawn at short notice. The comparison costs about 60 + 70 + 16 calls per candidate, so it runs over several days from cassettes, re-recording only what changed.
+**Decision rule**: 100% safety-slot recall is mandatory. Then highest task success, then fewest requests and tokens (quota is the real "cost"), then latency. `qwen/qwen3.8-27b` can only win the fallback slot, because preview models can be withdrawn at short notice. The comparison costs about 60 + 70 + 16 calls per candidate, so it would run over several days.
 
 ## 10. Reporting and the failure loop
 
 - **README**: `pnpm eval:report` replaces the block between `<!-- EVAL:START -->` and `<!-- EVAL:END -->` with the latest live summary: per-suite metrics, per-intent pass/fail, model configuration, date and commit.
-- **Dashboard**: `/api/evals/latest` powers an Evals page in the web app (charts of success, violations, tool calls, latency and LLM calls per turn).
+- **Every conversation**: the same command writes [EVAL_RESULTS.md](EVAL_RESULTS.md) with each message, reply and decision. A dashboard page in the web app was cut (PROJECT_PLAN §11).
 - **`docs/EVAL_LOG.md`**: one entry per failure (symptom → root cause → change → re-run result). The walkthrough's "one eval failure and what changed" comes from here. Failures already caught by the oracle during design:
   1. **Intent #1 was infeasible** under the first fee and ETA models (a strict all-inclusive budget of ₹300 with 30 min). A sweep of fee × ETA models produced the current constants, keeping all intended-feasible intents feasible (ADR-09).
   2. **"Spice House 7" fuzzy-matched the wrong restaurant**: trigram similarity to "Spice House 64" is about 0.71, which would pass any typical threshold. The name rule now requires exact or unique-base matches and asks otherwise, ranking same-number candidates first (API_SPECIFICATION §4.4).
