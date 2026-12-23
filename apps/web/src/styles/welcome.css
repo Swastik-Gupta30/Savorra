@@ -261,6 +261,7 @@
 .packing {
   position: relative;
   display: grid;
+  grid-template-rows: minmax(0, 1fr); /* so the drawing can't be taller than its part of the page */
   place-items: center;
   height: 100%;
 }

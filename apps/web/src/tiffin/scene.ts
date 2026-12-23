@@ -234,14 +234,25 @@ const LID: Corner[] = [
 
 export type TiffinScene = ReturnType<typeof createTiffin>;
 
-/** Throws when the browser can't draw in 3D. */
+const LOOK = { antialias: true, alpha: true, powerPreference: 'high-performance' } as const;
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
+/**
+ * Throws without a graphics card. The browser can still draw in 3D then, but on the processor: a few
+ * frames a second, with the whole page stuck in between.
+ */
+function hardwareContext(canvas: HTMLCanvasElement): WebGL2RenderingContext {
+  const gl = canvas.getContext('webgl2', { ...LOOK, failIfMajorPerformanceCaveat: true });
+  if (!gl) throw new Error('No fast 3D here');
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  if (SOFTWARE.test(name)) throw new Error(`No fast 3D here, only ${name}`);
+  return gl;
+}
+
+/** Throws when the browser can't draw in 3D, or only slowly. */
 export function createTiffin(canvas: HTMLCanvasElement, words: readonly string[], tone: Rgb) {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: true,
-    powerPreference: 'high-performance',
-  });
+  const renderer = new THREE.WebGLRenderer({ canvas, context: hardwareContext(canvas), ...LOOK });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;

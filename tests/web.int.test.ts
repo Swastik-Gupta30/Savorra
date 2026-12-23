@@ -238,6 +238,27 @@ describe('the web app', () => {
     }
   });
 
+  it('does without 3D on a computer that has no graphics card', async () => {
+    const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+    const slow = await chromium.launch({ channel: 'chrome', args });
+    const visitor = await slow.newPage({ viewport: { width: 1100, height: 720 } });
+    visitor.on('pageerror', (error) => broken.push(error.message));
+    await visitor.goto(site);
+    await visitor.locator('.story.is-flat').waitFor();
+    await visitor.getByRole('link', { name: 'Get started' }).click();
+    await visitor.getByRole('heading', { name: 'What do you eat?' }).waitFor();
+    await visitor.setViewportSize({ width: 390, height: 780 });
+    await visitor.goto(`${site}/login`);
+    const [tiffin, scene] = ['.packing svg.tiffin', '.packing'].map((s) => visitor.locator(s));
+    await tiffin?.waitFor();
+    const bottom = async (part = scene) => {
+      const box = await part?.boundingBox();
+      return box ? box.y + box.height : NaN;
+    };
+    expect(await bottom(tiffin)).toBeLessThanOrEqual(await bottom()); // all of it can be seen
+    await slow.close();
+  });
+
   it('keeps two windows and an assistant in step, up to a cancelled order', async () => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto(site);
