@@ -13,6 +13,42 @@ const pune = { ...veg, city: 'Pune' };
 const itemsOf = (reply: { preview?: { items: { quantity: number; name: string }[] } }) =>
   reply.preview?.items.map((i) => `${i.quantity} ${i.name}`);
 
+describe('after ordering', () => {
+  it.concurrent('cancels "it" when "it" is the order just placed', async () => {
+    const { say, orders } = await app.genie(veg);
+    await say('masala dosa');
+    await say('yes');
+    const reply = await say('cancel it please');
+    expect(reply.text).toMatch(/is cancelled\. A refund of ₹/);
+    expect((await orders())[0].status).toBe('CANCELLED');
+  });
+
+  it.concurrent('takes a second order off the table without touching the first', async () => {
+    const { say, orders } = await app.genie(veg);
+    await say('masala dosa');
+    await say('yes');
+    await say('gulab jamun');
+    expect((await say('cancel it')).policy.decision).toBe('clarify');
+    expect((await orders()).map((o: { status: string }) => o.status)).toEqual(['PLACED']);
+  });
+});
+
+describe('choosing from what is open', () => {
+  it.concurrent('never lists a dish with an allergen named in the question', async () => {
+    const { say } = await app.genie(veg);
+    const reply = await say('any dairy free options?');
+    expect(reply.options.length).toBeGreaterThan(0);
+    expect(reply.calls[0]?.input).toMatchObject({ exclude_allergens: ['dairy'] });
+  });
+
+  it.concurrent('orders the picked dish for as many people as were named', async () => {
+    const { say } = await app.genie(veg);
+    const { options } = await say('any south indian place open now?');
+    const reply = await say('2nd one, and make it for 2 people');
+    expect(itemsOf(reply)).toEqual([`2 ${options[1]?.label.split(' from ')[0]}`]);
+  });
+});
+
 describe('changing an order in the chat', () => {
   const sample =
     'order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian';

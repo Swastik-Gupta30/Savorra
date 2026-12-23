@@ -1075,8 +1075,11 @@ export async function pickOption(t: Turn, option: Option): Promise<Outcome> {
     ledger.restaurant = option.restaurantId;
     return newRequest(t, 'swap_suggestion');
   }
+  const { partySize } = t.reading; // "the second one, for two people"
   return option.pick
-    ? propose(t, [option.pick], { mode: option.extra ? 'add' : 'swap_suggestion' })
+    ? propose(t, [{ ...option.pick, quantity: partySize ?? option.pick.quantity }], {
+        mode: option.extra ? 'add' : 'swap_suggestion',
+      })
     : askFood(t);
 }
 

@@ -194,6 +194,7 @@ export async function track(t: Turn): Promise<Outcome> {
         ? say(t, `I can't find an order ${orderCode}.`, `${orderCode} naam ka order nahi mila.`)
         : say(t, "You haven't ordered anything yet.", 'Aapne abhi tak kuch order nahi kiya.'),
     };
+  t.state.orderCode = answer.data.code; // "cancel it" now means this one
   return { say: describeOrder(t, answer.data) + cancelHint(t, answer.data), order: answer.data };
 }
 

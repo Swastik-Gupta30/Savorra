@@ -28,6 +28,8 @@ export interface Cues {
   /** The user talks about ordering or eating, and not only about themselves. */
   wantsFood: boolean;
   orderCode: string | null;
+  /** The whole message is "cancel". What it cancels depends on what is on the table. */
+  cancels: boolean;
   /** The message without the words explained here, for the request parser. */
   rest: string;
 }
@@ -58,7 +60,7 @@ const ASKS: readonly (readonly [Ask, string])[] = [
   ],
   [
     'address',
-    '(?:deliver|send|ship|bring|drop)(?: it| this| that| them| the order| my order| food| the food)? (?:to|at) (?!me\\b|us\\b)[^,.!?¦]+|' +
+    '(?:deliver|send|ship|bring|drop)(?: it| this| that| them| the order| my order| food| the food)? (?:to|at) (?!me\\b|us\\b)[^,.!?¦]+?(?= (?:with|without|no|not|but|and|under|bina|aur) |[,.!?¦]|$)|' +
       '(?:change|update|edit|new|different|add an?) (?:my |the |delivery )*address(?: to [^,.!?]+)?',
   ],
   [
@@ -71,11 +73,18 @@ const ASKS: readonly (readonly [Ask, string])[] = [
   ],
   ['orders', '(?:my |show |past |previous |recent )+orders|order history'],
   [
+    // The words in the middle are kept: "any nut free options" says something about allergies.
     'browse',
-    '(?:what|whats|which|any|show|list|see|give)(?: \\w+){0,3} (?:open|options|choices|restaurants?|places|available|nearby|menu)(?: near me| nearby| now| right now| there)?|' +
+    '(?:what|whats|which|any|show|list|see|give)(?<kept>(?: \\w+){0,3}) (?:open|options|choices|restaurants?|places|available|nearby|menu)(?: near me| nearby| now| right now| there)?|' +
       'what (?:can i|do you|all do you)(?: \\w+)? (?:get|have|order|eat|offer|serve|sell|recommend|suggest)|whats (?:good|nice|new|hot)|do you have|(?:other |my )?options',
   ],
 ];
+
+/** Words in "which other places are open" that ask nothing more. */
+const BROWSING =
+  /(?<!\p{L})(?:me|us|my|your|the|an?|all|some|other|else|are|is|there|do|you|have|kinds?|of|open|restaurants?|places?|options?|dishes|food)(?!\p{L})/gu;
+const CANCEL =
+  /^(?:(?:please|pls|plz|no|ok|genie)[ ,]+)*cancel(?: it| that| this)?(?:[ ,]+(?:please|pls|plz|now))*[ .!]*$/;
 
 const GREETING =
   /^(?:(?:hi+|hello|hey+|namaste|namaskar|yo|good (?:morning|afternoon|evening)|thanks?|thank you|thx|shukriya|dhanyavaad|bye|how are you|who are you|what can you do|help)(?: (?:there|genie|twiggy|so much|a lot|ji|bhai))*[\s,.!?]*)+$/u;
@@ -122,7 +131,12 @@ export function readCues(message: string): Cues {
   const take = (pattern: string): boolean => {
     const found = phrase(pattern);
     const seen = found.test(text);
-    text = text.replace(found, ' , ').replace(/\s+/g, ' ');
+    text = text
+      .replace(found, (...match) => {
+        const { kept = '' } = (match.at(-1) ?? {}) as { kept?: string };
+        return ` , ${kept.replace(BROWSING, ' ')} `;
+      })
+      .replace(/\s+/g, ' ');
     return seen;
   };
   const nothing = {
@@ -133,6 +147,7 @@ export function readCues(message: string): Cues {
     instead: false,
     also: false,
     wantsFood: false,
+    cancels: CANCEL.test(text),
   };
   if (GREETING.test(text)) return { ask: 'smalltalk', ...nothing, orderCode: null, rest: '' };
 
@@ -154,6 +169,7 @@ export function readCues(message: string): Cues {
     elsewhere,
     another: take(ANOTHER) || elsewhere,
     instead: take(INSTEAD),
+    cancels: nothing.cancels,
   };
   if (isQuestion) ask ??= 'question';
   take(CHATTER);

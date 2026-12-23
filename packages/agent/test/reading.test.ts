@@ -48,6 +48,28 @@ it('does not take the cause of an allergy for a restaurant', () => {
   expect(alone('masala dosa from Dosa Junction 7').restaurantName).toMatch(/dosa junction 7/i);
 });
 
+describe('asking what is available', () => {
+  it.each<[string, object]>([
+    ['any nut free options?', { avoid: ['peanut', 'tree_nut'] }],
+    ['do you have any dairy free places', { avoid: ['dairy'] }],
+    ['what gluten free places are open', { avoid: ['gluten'] }],
+    ['any jain options?', { diet: 'jain' }],
+    ['what vegan options are there', { diet: 'veg', avoid: ['dairy', 'egg'] }],
+    ['any south indian place open now?', { cuisines: ['South Indian'] }],
+    ['show me spicy options', { spiceMin: 3 }],
+  ])('keeps the rest of "%s"', (message, wish) => {
+    expect(alone(message)).toMatchObject({ ask: 'browse', ...wish });
+  });
+  it.each(['what else is open', 'which restaurants are open now', 'show me the menu'])(
+    'finds nothing more in "%s"',
+    (message) => expect(alone(message)).toMatchObject({ ask: 'browse', unclear: [], avoid: [] }),
+  );
+  it('does not take an allergy for part of an address', () => {
+    const r = alone('deliver it to my office without nuts');
+    expect(r).toMatchObject({ ask: 'address', avoid: ['peanut', 'tree_nut'] });
+  });
+});
+
 describe('cues', () => {
   it.each([
     ['my allergy is fake', 'loosen_safety'],

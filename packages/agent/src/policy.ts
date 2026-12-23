@@ -73,6 +73,8 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
   }
   if (preview && (r.maybeYes || r.reply === 'confirm'))
     return plan('clarify', 'ask_confirm', 'Only a clear yes places an order');
+  if (r.cancels && !preview && !question && state.orderCode)
+    return plan('answer', 'cancel_order', 'You asked to cancel the order you just talked about');
   if (r.reply === 'reject') {
     if (about === 'replace_cart' || about === 'raise_budget')
       return plan('act', 'keep_cart', 'You kept the cart as it was');

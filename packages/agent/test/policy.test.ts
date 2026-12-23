@@ -37,6 +37,21 @@ function step(message: string, situation: Partial<ConversationState>, more: Part
   return decide(reading, state, updateLedger(state, reading)).step;
 }
 
+describe('"cancel it"', () => {
+  const ordered = { orderCode: 'TW-7K3F9Q' };
+  it.each<[string, Partial<ConversationState>, string]>([
+    ['cancel it please', ordered, 'cancel_order'],
+    ['cancel', ordered, 'cancel_order'],
+    ['cancel that order', ordered, 'cancel_order'],
+    ['no', ordered, 'ask_food'], // only a cancel cancels
+    ['cancel it', { ...ordered, ...card }, 'ask_change'], // the new card, not the old order
+    ['cancel it', { ...ordered, ...choosing }, 'ask_food'],
+    ['cancel it', fresh, 'ask_food'],
+  ])('"%s"', (message, situation, expected) => {
+    expect(step(message, situation)).toBe(expected);
+  });
+});
+
 describe('ask or act', () => {
   it('treats a message as nonsense only when nothing in it can be used', () => {
     const more: Partial<Reading> = { ask: 'nonsense', unclear: [] };

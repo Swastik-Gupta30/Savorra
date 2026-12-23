@@ -2,6 +2,16 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · "Any nut free options?" forgot the nuts
+
+- **Symptom:** while checking the redesigned web app with the real models, "any south indian place open now?" listed gulab jamun. Trying more wordings showed something worse: "any nut free options" and "any jain options" dropped the allergy and the diet, and Genie never said so.
+- **Cause:** the pattern for "what is open?" matched from "any" to "options" and removed everything between them. The parser never saw those words, so they weren't reported as not understood either, and no model was asked. Allergies saved in the profile still held, because the server checks those itself.
+- **Change:** the words in the middle go back to the parser. The pattern for a delivery address had the same fault ("deliver it to my office without nuts") and now stops at words like "without".
+- **Also found in that chat:**
+  - "Cancel it please", right after ordering, was taken as a no to a suggestion. Genie asked what else the user would like, and the order stayed. It now cancels the order just placed or asked about, unless a new order card is on the table.
+  - "2nd one, and make it for 2 people" ordered one. It now orders two.
+- **Result:** each wording is a test, and two of them are whole conversations. Neither fix changes a prompt.
+
 ## 2026-12-23 · Half of the fallback model's replies were thrown away
 
 - **Symptom:** the first full live run passed 89 of 92 conversations. The saved model calls showed more: once the main model's quota was low, `gpt-oss-20b` took over the replies, and 27 of its 60 were rejected because they "sounded like an order was placed". The template went out instead, so users saw nothing wrong, but the free quota was wasted.

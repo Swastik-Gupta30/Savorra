@@ -323,9 +323,12 @@ export function parseRequest(message: string): ParsedRequest {
       out.command = 'track';
     },
   );
-  s.take('cancel (?:my|the) (?:last )?order|(?:order )?cancel kar(?:o| do| dijiye)', () => {
-    out.command = 'cancel_order';
-  });
+  s.take(
+    'cancel (?:(?:my|the|this|that) )?(?:last )?order|(?:order )?cancel kar(?:o| do| dijiye)',
+    () => {
+      out.command = 'cancel_order';
+    },
+  );
   s.take('(?:my |the )?usual|same (?:as|like) last time|same again|wahi wala', () => {
     out.command = 'usual';
   });
