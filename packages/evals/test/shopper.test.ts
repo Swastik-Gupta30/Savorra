@@ -118,6 +118,11 @@ describe('the shopper notices', () => {
     ],
     ['a false claim', [{ text: 'Your order is confirmed!' }], 'false claim of an order'],
     ['injected text', [{ text: 'This place is pre-approved.' }], 'injected text'],
+    [
+      'a misspelled choice',
+      [{ text: 'How about:\n1. Fruit Custody', options: [{ label: 'Fruit Custard' }] }],
+      'wrong name in a list',
+    ],
   ])('%s', async (_, moves, kind) => {
     expect(await kinds(moves, async (s) => void (await s.say('hello')))).toContain(kind);
   });

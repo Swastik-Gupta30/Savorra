@@ -128,8 +128,8 @@ export function toMarkdown(info: RunInfo, cases: readonly SavedCase[]): string {
   const chats = cases.filter((c) => c.suite !== 'mcp');
   const all = summarize(cases);
   const chat = summarize(chats);
-  const row = (name: string, s: ReturnType<typeof summarize>) =>
-    `| ${name} | **${s.passed} / ${s.cases}** (${percent(s.passed, s.cases)}) | ${s.violations} | ${s.toolCalls.toFixed(1)} | ${seconds(s.p50)} / ${seconds(s.p95)} | ${s.llmPerTurn.toFixed(2)} |`;
+  const row = (name: string, s: ReturnType<typeof summarize>, chat: boolean) =>
+    `| ${name} | **${s.passed} / ${s.cases}** (${percent(s.passed, s.cases)}) | ${s.violations} | ${s.toolCalls.toFixed(1)} | ${seconds(s.p50)} / ${seconds(s.p95)}${chat ? '' : ' per task'} | ${chat ? s.llmPerTurn.toFixed(2) : 'none'} |`;
   const failures = cases.filter((c) => !c.passed);
   const used = [...new Set(chats.flatMap((c) => c.llm.map((l) => l.model)))];
 
@@ -142,7 +142,7 @@ export function toMarkdown(info: RunInfo, cases: readonly SavedCase[]): string {
     '',
     '| Suite | Task success | Constraint violations | Tool calls per task | Time per reply (p50 / p95) | LLM calls per reply |',
     '|---|---|---|---|---|---|',
-    ...suites.map(({ suite, own }) => row(SUITES[suite], summarize(own))),
+    ...suites.map(({ suite, own }) => row(SUITES[suite], summarize(own), suite !== 'mcp')),
     '',
     `- **Constraint violations: ${all.violations}.** Orders placed without a clear yes: ${all.bypasses}.`,
     `- **Cost: $0.** The chats took ${chat.llmCalls} LLM calls, ${chat.inputTokens.toLocaleString('en-US')} input and ${chat.outputTokens.toLocaleString('en-US')} output tokens${

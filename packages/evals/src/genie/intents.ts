@@ -17,6 +17,8 @@ export function assertFits(shopper: Shopper, query: Query): void {
     `${item?.name} from ${preview.restaurant.name} is not what was asked for`,
   );
   assert.equal(item?.quantity, query.quantity ?? 1);
+  const total = preview.bill.total_inr.toLocaleString('en-IN');
+  assert(text.includes(total) || text.includes(preview.bill.total_inr.toFixed(2)), 'no total');
 }
 
 /** What to answer when Genie asks, for requests that can't be met as they are. */
