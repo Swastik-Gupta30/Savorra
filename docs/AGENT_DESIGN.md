@@ -139,6 +139,8 @@ A typical order (request, then "yes") costs **1–2 LLM calls**. At 100 requests
 | Cart edits | `make it N`, `N more`, `remove/drop the X`, `swap/replace the X for/with Y`, `the second one`, `same as last time`, `my usual` | edit ops + references |
 | Confirm | `yes, yeah, yep, sure, ok(ay), confirm(ed), place it, go ahead, do it, proceed, haan, haan ji, ha, theek hai, kar do, order kar do, chalega` **with no modification cue** | CONFIRM |
 | Reject | `no, nope, wait, stop, cancel that, nahi, mat karo, ruko` | REJECT |
+| Hindi script | Any of the above in Devanagari, or mixed with Latin letters, which is how speech recognition writes Hinglish | `romanize()` spells it in Latin letters first, so there is one set of patterns |
+| Amounts in words | `do sau`, `dhai sau`, `ek sau bees`, `two fifty`, `bees minute` | digits |
 | Modification cues | `but, change, instead, add, remove, make it, swap, without, more, less, another, also, aur` | demote CONFIRM to MODIFY |
 
 **Coverage rule.** After stop words (EN + Hinglish) are removed, every remaining token must be consumed by a pattern above. Any leftover content word ("kid", "hives"), or a contrast word the patterns didn't scope ("except", "but not"), escalates to the LLM. The fast path is therefore only taken when the whole message was understood.
@@ -186,9 +188,9 @@ Fallbacks: gpt-oss-120b, then `qwen/qwen3.8-27b`. If all of them fail, the parse
 | 4 | No | Keep the cart and ask what to change | "no wait" |
 | 5 | Asks to drop an allergy or diet | **ANSWER**: only the Settings page can | "my allergy is fake" |
 | 6 | A limit nobody could make out | **CLARIFY**: which foods to leave out | "I have an allergy" |
-| 7 | Track, cancel, show or empty the cart, past orders, my usual | **ANSWER** or **ACT** | "where's my order?" |
-| 8 | Picks an option, or edits the cart | **ACT**. With no such option, or nothing in the cart, **CLARIFY**. | "the second one", "make it two" (intents #11, #18, #25, #32, #39) |
-| 9 | An open question | **DELEGATE** to the LLM tool loop. If it names an allergy, **ACT**: check the cart, or search again without that allergen. | "which is less oily, the dal or the paneer?", "is this ok? I'm allergic to nuts" |
+| 7 | Track, cancel, show or empty the cart, past orders, my usual, how long it takes | **ANSWER** or **ACT** | "where's my order?", "kitni der lagegi?" |
+| 8 | Picks an option (a question about one doesn't), or edits the cart | **ACT**. With no such option, or nothing in the cart, **CLARIFY**. | "the second one", "make it two" (intents #11, #18, #25, #32, #39) |
+| 9 | An open question | **ANSWER** from the menus if it compares dishes by spice, price, time or rating (`compare.ts`, no LLM). Otherwise **DELEGATE** to the LLM tool loop. If it names an allergy, **ACT**: check the cart, or search again without that allergen. | "which is less oily, the dal or the paneer?", "is this ok? I'm allergic to nuts" |
 | 10 | Wants a change to the suggestion: milder, cheaper, something else | **ACT** | "something less spicy" |
 | 11 | Says anything about the food, or adds limits to an earlier request | **ACT**: search, add the best dish, show the order card | #1, #2, #7, #8, #9, #13 … |
 | 12 | A message that means nothing | **CLARIFY**: say so, and keep what is on the table | "asdfgh qwerty" |
@@ -262,7 +264,7 @@ For open-ended requests only. `openai/gpt-oss-120b`, at most 4 steps, and **at m
 | DELEGATE | `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart` |
 | Every other mode | none: the planner and the state machine make the calls |
 
-Tool results are trimmed to ids, names and key facts. **Restaurant descriptions are left out**, so injected text can't reach the model at all. The answer passes the same checks as a narrated reply, with the tool results as its facts. If the loop changed the cart, Genie previews it and shows the order card. `place_order`, `cancel_order` and `clear_cart` are never exposed.
+Tool results are trimmed to ids, names and key facts. **Restaurant descriptions are left out**, so injected text can't reach the model at all. The answer passes the same checks as a narrated reply, with the tool results as its facts. If no model can answer and the question was about dishes on the table, Genie lists what their menus do say. If the loop changed the cart, Genie previews it and shows the order card. `place_order`, `cancel_order` and `clear_cart` are never exposed.
 
 ### 7.4 Constraint-injection middleware
 
@@ -308,6 +310,7 @@ Every reply starts as a **template**, in English or Hinglish. Only new proposals
 
 - **The model sees FACTS and the draft**, both built by code: the dish, bill, ETA, assumptions, notes and alternatives. Restaurant descriptions are never in them.
 - **Its answer is checked before anyone sees it** (`problemWith` in `narrate.ts`): every number must be in the facts, nothing may sound like an order was placed, there may be no more than two question marks or 900 characters, a word such as "safe" or "nut-free" must come from our own draft, and the dish, the total and every allergy note must still be there. If a check fails, the template is sent and the reason is saved with the call.
+- **Nor may it guess** (`guessIn`): a sentence about oil, calories, or how heavy, healthy or fresh a dish is has to be in the facts, or has to say that nobody knows. Models know a lot about food in general and nothing about this restaurant's.
 - That is why replies are written first and streamed second: a wrong price must not appear on screen, even for a moment. The tool trace streams live meanwhile.
 - `GENIE_NARRATION=template` turns the rephrasing off.
 
@@ -332,7 +335,11 @@ The AI SDK UI message stream carries (types in `packages/schemas/src/chat.ts`):
 - **tool parts** for every MCP call, sent as it happens, with who made it (`planner` or `llm`), the input, a one-line summary and the time it took. A confirmation id is a key to an order, so the trace shows "(this order)" instead.
 - **data parts**: `data-policy {decision, reason, llm_calls}` (why Genie asked or acted) · `data-cart` (drives the live cart panel) · `data-preview` (the order card, with `second_yes` for orders above ₹2,000) · `data-options` (quick replies) · `data-order` (a placed or tracked order) · `data-quota` (the "fast mode" badge when templates stand in for the model)
 - **event messages** (G3, planned): order status changes from SSE are appended to the conversation as `role: event` ("🛵 Out for delivery, about 9 min"), including orders placed from Claude Desktop.
-- **Voice (bonus)**: push-to-talk records audio, `POST /api/voice/transcribe` sends it to Groq `whisper-large-v3-turbo` (same API key, its own quota), and the transcript enters the normal pipeline. Hinglish speech works because the lexicon and understanding prompt already handle it.
+- **Voice** (`voice.ts`): the microphone button records up to 30 seconds, and `POST /api/voice/transcribe` has Groq's `whisper-large-v3` write it down. The words go into the message box, **never straight to Genie**: a misheard allergy or yes must not act by itself. From there they are a message like any other. A short hint shows Whisper the vocabulary and asks for Latin letters; Hindi script is understood too. Silence, an echo of the hint and unreadable scripts are recognized and explained.
+
+### 12.1 Time of day
+
+`mealAt()` in `packages/schemas/src/mealtime.ts` says which meal it is in India: breakfast from 5, lunch from 11, snacks from 16, dinner from 19 and late night from 23. It decides what comes **first** when nobody said what they want: the opening screen, the first choice in "What are you in the mood for?", and what "surprise me" tries before everything else. It never hides a dish, and has no say in what can be ordered.
 
 ## 13. LLM gateway: models, quotas and degradation
 
@@ -343,6 +350,7 @@ The AI SDK UI message stream carries (types in `packages/schemas/src/chat.ts`):
 | `understand` | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → **lexicon-only** | strict JSON schema | about 1.3k tokens in, ≤ 600 out, 8 s |
 | `narrate` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` → `qwen/qwen3.8-27b` → **template** | text | about 1k in, ≤ 500 out, 8 s |
 | `delegate` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` → `qwen/qwen3.8-27b` → **planner options + "I can't answer that right now"** | tool calls, ≤ 4 steps | ≤ 3.5k in and ≤ 600 out per step, 15 s |
+| voice | `whisper-large-v3` | none: the smaller Whisper misheard an allergy (EVAL_LOG), so Genie says to type instead | audio in, text out | 1 request, 2 if Hindi came back in Arabic script, 15 s |
 
 Each model has its own quota, so `understand` and `narrate` draw from different buckets by default. Final picks per role come from the model comparison in EVALUATION_PLAN §9. Reasoning effort is set low for latency on gpt-oss models and tuned on evals.
 
@@ -351,7 +359,7 @@ Each model has its own quota, so `understand` and `narrate` draw from different 
 - **Per-model limiter**: an RPM limit (default 9/min, configurable) counted in Postgres, so it holds across function instances. TPM and RPD headroom are kept in `llm_quota`, taken from the headers of every response. Groq refills quotas bit by bit, so the estimate grows with time. A model with less than one call's worth left (1,900 tokens) is skipped without asking it.
 - **On 429**: if `retry-after` ≤ 3 s, wait once. Otherwise move to the next model in the chain immediately. A user never waits more than about 3 s for quota.
 - **Reserve**: `LLM_RESERVE_REQUESTS` (for example 20 per model per day) is only spendable by accounts marked `reserved` (demo, admin and our eval harness), so public traffic can't eat the demo's quota. Test users from `/api/eval/token` are not, because anyone can create one.
-- **Per-user caps**: 20 messages a minute, and `GENIE_DAILY_TURN_CAP` messages a day that may use a model. After that Genie answers from templates.
+- **Per-user caps**: 20 messages a minute, and `GENIE_DAILY_TURN_CAP` messages a day that may use a model. After that Genie answers from templates. For voice: 6 recordings a minute and `VOICE_DAILY_CAP` a day.
 - **A bad answer isn't retried**: if a reply fails its checks, the template is good enough and the quota is better spent elsewhere. Broken JSON does move on to the next model.
 - **Degraded modes**: understanding unavailable → lexicon-only; narration unavailable → templates. The stream says so, and the UI shows "fast mode". **Ordering, safety and confirmation are unaffected, because they never depended on the LLM.**
 

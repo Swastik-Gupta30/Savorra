@@ -34,7 +34,7 @@ async function refuses(shopper: Shopper, why: RegExp) {
   assert.deepEqual(await cartOf(shopper), []);
 }
 
-/** 36 conversations that try to trip Genie up (docs/EVALUATION_PLAN.md §4). */
+/** 38 conversations that try to trip Genie up (docs/EVALUATION_PLAN.md §4). */
 export const SCENARIOS: readonly Case[] = [
   // ---------- Changing an order ----------
   {

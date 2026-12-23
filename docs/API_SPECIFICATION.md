@@ -8,10 +8,11 @@ REST API of the Twiggy Commerce Core. The MCP tools in [MCP_DESIGN](MCP_DESIGN.m
 |---|---|
 | Base URL | `https://<host>`. REST lives under `/api`, MCP under `/mcp`, health under `/healthz` and `/readyz`. |
 | Formats | JSON (`application/json; charset=utf-8`), and SSE (`text/event-stream`) for streams. |
+| Unknown fields | Refused with `VALIDATION_ERROR`, in bodies and query strings, over REST and MCP. Ignored, one could be a misspelled allergy. Only `/api/eval/token` ignores them. |
 | Auth (browser) | `twg_session` cookie: httpOnly, Secure, SameSite=Lax, opaque token (DB-hashed), 7-day sliding expiry. |
 | Auth (programs) | `Authorization: Bearer <token>`, using a personal access token (`tw_pat_…`), eval token (`tw_eval_…`) or agent token (`tw_agent_…`). Accepted on `/mcp` and on user endpoints, **except** Genie (`/api/chat`, `/api/voice/*`) and profile/address writes, which need a browser session. That protects the shared LLM quota and the user's safety settings. |
 | Scopes | Tokens carry `catalog:read cart:write orders:write`. **Profile and address writes are session-only (browser).** A bearer token, and so any AI client, can never loosen a user's diet or allergens or redirect deliveries. |
-| CSRF | Cookie-authenticated mutating requests must be JSON and carry a same-origin `Origin` header. SameSite=Lax blocks cross-site cookie sends. Bearer requests are not CSRF-able. |
+| CSRF | Cookie-authenticated mutating requests must be JSON (or a voice recording) and carry a same-origin `Origin` header. SameSite=Lax blocks cross-site cookie sends. Bearer requests are not CSRF-able. |
 | Money | Rupees as JSON numbers with ≤ 2 decimals, in fields suffixed `_inr` (for example `total_inr: 120.6`). Integer paise internally. Currency is always INR. |
 | Time | ISO-8601 UTC (`2026-12-23T08:15:00Z`). Durations in minutes (`eta_minutes`) or seconds (`expires_in_seconds`). |
 | Ids | Dataset ids verbatim (`R001`, `D0001`). Orders are addressable by UUID or by `code` (`TW-8F3K2Q`). |
@@ -346,12 +347,14 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/chat` | **Session only.** Body `{conversation_id?, message: {text} \| {action: {type: "confirm" \| "confirm_high_value" \| "reject", confirmation_id}}}`, with `text` up to 1,000 characters. Without a `conversation_id` it starts a conversation, whose id comes in the metadata of the `start` part. The response is an **AI SDK UI message stream**: tool-call parts as they happen (the visible trace), the reply as text deltas, and data parts `data-policy`, `data-cart`, `data-preview`, `data-options`, `data-order`, `data-quota` (types in `packages/schemas/src/chat.ts`). One turn at a time per conversation: `CONVERSATION_BUSY` before the stream starts. A failure after that arrives as an `error` part. |
-| POST | `/api/voice/transcribe` | **Not built yet** (bonus). **Session only.** `multipart/form-data` audio (webm/opus, ≤ 30 s, ≤ 1 MB) proxied to Groq `whisper-large-v3-turbo`. Returns `{text, language}`, and the client then sends `text` to `/api/chat`. |
+| POST | `/api/voice/transcribe` | **Session only.** The body is the recording itself, up to 1 MB, with its type in `Content-Type` (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/mpeg` or `audio/wav`). Groq's `whisper-large-v3` writes it down. Returns `{text, note}`: `text` is for the user to check and send, and nothing is sent to Genie here. If `text` is empty, `note` says why (silence, unclear, no quota left). The recording is never stored. |
 | GET | `/api/conversations` | **Session only**, as are the next two. The latest 30: `{conversation_id, title, updated_at}` |
 | GET | `/api/conversations/:id` | The same, with `messages[]`: `{id, role, parts, created_at}`. The parts are those of the stream, so the web app can show an old chat like a new one. |
 | DELETE | `/api/conversations/:id` | Delete |
 
-### 4.8 Admin and demo (admin users, session only)
+### 4.8 Admin and demo (admin users, session only): not built
+
+Cut for time. The same situations (a price that changes or a restaurant that closes after the preview) are covered by tests and by `pnpm eval`, which change the database directly.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -397,4 +400,5 @@ Failures: `CONFIRMATION_INVALID` (unknown, malformed or another user's), `CONFIR
 | `/api/auth/signup` and `/login` per IP | 10/min |
 | `/api/eval/token` per IP | 60/min, with a global cap of 2,000/day (eval users auto-expire after 7 days) |
 | `/api/chat` per user | 20 messages/min. `GENIE_DAILY_TURN_CAP` messages/day (default 60) may use the language model, so one account can't drain the shared Groq free-tier quota. `LLM_RESERVE_REQUESTS` holds part of each model's daily requests for the demo and eval accounts. When quota runs low, Genie switches to template replies instead of failing (AGENT_DESIGN §13). |
-| Body size | 32 KB |
+| `/api/voice/transcribe` per user | 6 recordings/min and `VOICE_DAILY_CAP` a day (default 20), out of the 100 a day Groq allows for everyone |
+| Body size | 32 KB, or 1 MB for a recording |

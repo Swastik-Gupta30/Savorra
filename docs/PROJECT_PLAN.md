@@ -1,6 +1,6 @@
 # Twiggy Genie: Project Plan
 
-> Status: **Days 0 to 6 done** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API, the web app, evals and the fix loop), Day 7 next: extras, final docs and the backup video. Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
+> Status: **Days 0 to 7 built** (scaffold, rules, database, oracle, commerce core, REST API, MCP server, Vercel deployment, Genie's agent and chat API, the web app, evals and the fix loop, voice, Hindi and time of day). Left: one more full live eval run, the backup video and a rehearsal ([DEMO_STRATEGY](DEMO_STRATEGY.md)). Due **Sunday 2026-12-27, 11:59 PM**. The LLM provider is Groq's free tier (project constraint, see `CLAUDE.md`).
 
 ## 1. Documents
 
@@ -12,7 +12,7 @@
 | [MCP_DESIGN](MCP_DESIGN.md) | Transport, auth and test tokens, 12 tools with schemas, the confirmation protocol, client setup |
 | [AGENT_DESIGN](AGENT_DESIGN.md) | Genie's planner-first pipeline, ask-vs-act policy, confirmation state machine, Groq gateway |
 | [SECURITY_MODEL](SECURITY_MODEL.md) | Threats, injection detector, food safety, isolation, quota abuse, privacy, residual risks |
-| [EVALUATION_PLAN](EVALUATION_PLAN.md) | 40-intent oracle, 36 scenarios, 15 hidden-style tasks, metrics, quota-aware harness |
+| [EVALUATION_PLAN](EVALUATION_PLAN.md) | 40-intent oracle, 38 scenarios, 17 unplanned messages, 15 hidden-style tasks, metrics, quota-aware harness |
 | [DEMO_STRATEGY](DEMO_STRATEGY.md) | Timed demo script, proof moments, walkthrough answers, contingencies |
 
 ## 2. Vision and differentiators
@@ -26,7 +26,7 @@
 | **Planner-first agent**: deterministic ask-vs-act policy and placement, with the LLM used for language | Agent quality (20), walkthrough Q2, and it fits the Groq free tier |
 | **Budget means what you pay**: GST, delivery and platform fee are included, and checked in search, preview and the agent | Every city has a fee trap, and hidden tests include budget traps |
 | **Injection defense in five layers**, with the 8 dataset listings asserted at seed time | Hidden tests include injected-text traps |
-| **An independent oracle + deterministic judges** over 40 intents, 36 scenarios and 15 hidden-style tasks | Evals (10), walkthrough Q3 |
+| **An independent oracle + deterministic judges** over 40 intents, 38 scenarios and 15 hidden-style tasks | Evals (10), walkthrough Q3 |
 | **Graceful degradation**: if the free-tier quota runs out, Genie gets less chatty, not less safe | Robustness, and a memorable demo moment |
 
 ## 3. Scope (MoSCoW)
@@ -34,7 +34,7 @@
 | Priority | Items |
 |---|---|
 | **Must** (contract + M1–M6) | `POST /api/eval/token`; MCP `/mcp` with the 8 contract tools, typed I/O schemas and per-user bearer auth; the confirmation protocol; commerce API (filters, ETA = prep + travel, lifecycle simulator, closed restaurants); auth and profiles with ownership; Genie (multi-turn, one clarifying question, preview + yes); guardrails in code (allergen, diet, > ₹2,000 re-ask, injection); eval script (≥ 25 intents, 5 metrics, README results); public deployment; public repo; README test-token instructions |
-| **Should** (G1–G3 + quality) | Streaming tool-call trace (G1), "your usual" memory (G2), SSE live tracking (G3); helper tools (`update_cart_item`, `clear_cart`, `get_profile`, `list_orders`); PAT settings page with client snippets; admin demo endpoints; hidden-style task simulator |
+| **Should** (G1–G3 + quality) | Streaming tool-call trace (G1), "your usual" memory (G2), SSE live tracking (G3); helper tools (`update_cart_item`, `clear_cart`, `get_profile`, `list_orders`); PAT settings page with client snippets; admin demo endpoints (cut); hidden-style task simulator |
 | **Could** (bonus, up to +30) | **Hinglish** (lexicon + prompt, cheap) · **voice** via Groq Whisper (cheap, same key) · **time-of-day suggestions** (IST hour → breakfast/main/late-night restaurants, deterministic) · weather suggestions (Open-Meteo, keyless) · LLM generic agent nightly · eval dashboard page · MCP prompts/resources |
 | **Won't** (this round) | Real payments, multi-restaurant carts, group orders with multiple users, Postgres RLS, multi-instance scale-out, native apps |
 
@@ -47,9 +47,9 @@
 | MCP server | 20 | Official SDK, stateless Streamable HTTP, 12 tools with output schemas and annotations, per-user auth, tamper-proof confirmation, forgiving inputs, client guides | MCP_DESIGN |
 | Agent quality | 20 | Ledger + policy + planner, multi-turn edits, one-question clarifications, preview card, second ask, Hinglish | AGENT_DESIGN |
 | Guardrails | 15 | Enforcement matrix (search → add → preview → place → agent), injection layers, tighten-only safety | SECURITY_MODEL §4–5 · ARCHITECTURE §5 |
-| Evals | 10 | 40 intents + 36 scenarios + 15 hidden-style tasks, 5 required metrics + extras, README block, EVAL_LOG | EVALUATION_PLAN |
+| Evals | 10 | 40 intents + 38 scenarios + 17 unplanned messages + 15 hidden-style tasks, 5 required metrics + extras, README block, EVAL_LOG | EVALUATION_PLAN |
 | Engineering | 10 | Monorepo with lint-enforced boundaries, tests at 6 layers, CI, Docker, docs, ADRs | ARCHITECTURE §10–12 |
-| Bonus | +30 max | Hinglish, voice, time-of-day suggestions (weather if time allows) | §3 |
+| Bonus | +30 max | Hinglish and Hindi script, voice, time-of-day suggestions: all built. Weather was cut. | §3 |
 
 ## 5. Milestones (six left for six days from 2026-12-22, so there is no buffer)
 
@@ -72,9 +72,9 @@
 | `packages/domain` | bill/ETA/serviceability, diet matrix, allergen union + synonyms + inference, sanitizer + rules, lexicon + coverage, policy table, formatting | 12 |
 | `packages/db` | DDL/Drizzle schema, migrations, enrichment table (46 base dishes), seed + assertions, retention jobs | 8 |
 | `packages/core` | auth, catalog (filters, ranking, name rule), cart, checkout (confirmation protocol, locks), orders, simulator, database-backed rate limits | 18 |
-| `apps/server` | Express wiring, REST routes, MCP server (12 tools), SSE, rate limits, security headers, admin endpoints, `vercel.json` | 12 |
+| `apps/server` | Express wiring, REST routes, MCP server (12 tools), SSE, rate limits, security headers, `vercel.json` | 12 |
 | `packages/agent` | Groq gateway, understanding, ledger, policy, planner, state machine, templates, narration + post-checks, delegate loop, usuals | 18 |
-| `apps/web` | chat + trace, cart panel, preview card, tracking, settings, eval dashboard | 14 |
+| `apps/web` | chat + trace, cart panel, preview card, tracking, settings | 14 |
 | `packages/evals` | oracle port, differential test, harness, judges, scripted agent (H01–H15), reports, README updater | 14 |
 | Ops and docs | CI, deploy, monitoring, README, EVAL_LOG, video | 8 |
 | **Total** | | **≈ 104 h** (plus bonus ≈ 8 h) |

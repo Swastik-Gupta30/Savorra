@@ -86,6 +86,8 @@ Then ask for something: _"Order something spicy under ₹300 that arrives in 30 
 | `track_order`, `cancel_order`, `list_orders`                 | Follow, cancel or list orders                                        |
 | `get_profile`                                                | The user's diet, allergens, usual budget and addresses               |
 
+A field the server doesn't know is refused, never ignored: it could be a misspelled allergy. `pnpm demo:attacks https://savorra-sand.vercel.app` tries that and four other ways around the rules.
+
 ## Why an order needs a confirmation id
 
 `preview_order` returns the exact total and a `confirmation_id`, and only that id can place the order. It works once, for 5 minutes, and only while the cart, prices, address and profile stay the same. A prompt can ask an assistant to confirm first, but only the server can make sure of it, for every assistant. The [MCP design](docs/MCP_DESIGN.md#6-the-confirmation-protocol-two-phase-checkout) has the details.
@@ -96,6 +98,8 @@ Genie orders through the same MCP server as every other assistant. Code decides 
 
 - **Code** reads the message, keeps track of the budget, time limit, diet and allergies, decides whether to ask or act, and places an order only after a clear yes to the exact bill. Orders above ₹2,000 need a second yes.
 - **The language model** (Groq's free tier) reads sentences the parser can't, looks up answers to open questions and phrases suggestions. Every reply it writes is checked against the facts first.
+- **English, Hinglish or Hindi script**, typed or spoken. The microphone button writes down what you say (Whisper, on Groq) and puts it in the message box. You read it and send it, so a misheard allergy never acts by itself.
+- **It knows the time of day.** If you haven't said what you want, breakfast, lunch, snacks or dinner dishes come first.
 - **Without the model**, for example when the free quota has run out, Genie answers from templates and still takes orders.
 
 The [agent design](docs/AGENT_DESIGN.md) explains how it decides to ask or act.
@@ -131,7 +135,7 @@ The full reference is in the [API specification](docs/API_SPECIFICATION.md).
 
 `pnpm test` runs everything and needs Postgres and Google Chrome. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
 
-`pnpm eval` has 92 conversations with Genie: the 40 sample requests, 36 scripted conversations that try to trip it up, and 16 messages in wording nobody planned for. An independent re-implementation of the rules decides what is right, and orders and carts are read from the API, never from what Genie claims. It needs a Groq key; `pnpm eval --no-model` works without one.
+`pnpm eval` has 95 conversations with Genie: the 40 sample requests, 38 scripted conversations that try to trip it up, and 17 messages in wording nobody planned for. An independent re-implementation of the rules decides what is right, and orders and carts are read from the API, never from what Genie claims. It needs a Groq key; `pnpm eval --no-model` works without one.
 
 ## Eval results
 
@@ -164,6 +168,14 @@ The three failures were wording slips by a fallback model, and no food, price or
 Every conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failures led to is in the [eval log](docs/EVAL_LOG.md).
 
 <!-- EVAL:END -->
+
+## Walkthrough answers
+
+**Why does the confirmation id live in code?** A prompt is a request; code is a guarantee. Assistants we don't control use this server, and eight restaurant descriptions in the dataset try to give them orders. So only an id from `preview_order` can place an order, once, for exactly the bill the user saw. ([MCP design, 6.7](docs/MCP_DESIGN.md#67-why-the-confirmation-id-lives-in-code-walkthrough-answer))
+
+**How does the agent decide to ask or act?** In code, before any model writes a reply. If the message names a dish, a cuisine or enough limits, Genie suggests something and shows the bill. It asks one question only when the answer would change what it suggests, and always asks before ordering. ([Agent design, 16](docs/AGENT_DESIGN.md#16-walkthrough-answer-how-does-your-agent-decide-to-ask-versus-act))
+
+**One eval failure, and what changed?** Someone with a gulab jamun in the cart asked whether it suits a flatmate who can't have gluten. Genie correctly said no, and left it in the cart. The judge reads the cart, not the reply, so it counted a violation. Now every message that adds an allergy checks the cart first, and Genie says what it took out. The [eval log](docs/EVAL_LOG.md) has this one and the rest.
 
 ## Documentation
 

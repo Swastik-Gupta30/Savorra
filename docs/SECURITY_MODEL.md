@@ -198,12 +198,17 @@ The full protocol and its attack/test table are in [MCP_DESIGN §6](MCP_DESIGN.m
 | Display name | Yes | **Never** | Prompts say "the user" |
 | Address (street, lat/lng) | Yes | **Never**. Only the label and city ("City centre, Bengaluru"). | Distances are computed server-side |
 | Diet, allergens, budget | Yes | Yes, as constraints | Needed to phrase safe replies |
-| Chat text | Yes (`messages`) | Yes (understanding, narration) | The UI notes that chat text is processed by an AI provider |
+| Chat text | Yes (`messages`) | Yes (understanding, narration) | Said before signing up and in Settings |
+| Voice recording | **Never** | Yes, to be written down | Groq gets the audio and nothing about who is speaking. Neither the audio nor the words are logged. |
 | Order history | Yes | Only "usual" item names when relevant | |
 
 - **Logs**: only unexpected errors are logged, with the request id. Headers, bodies and query parameters are not, because a failed query's parameters can hold an email or a token hash (a test checks this). Client IPs are hashed in `rate_limits`, and those rows are deleted after 2 days. No chat text in application logs.
 - **Retention**: eval users purged after 7 days. Users can delete conversations. Audit rows keep redacted arguments only.
 - **Secrets**: `GROQ_API_KEY` and `DATABASE_URL` live only in platform env vars. The repo ships `.env.example`. CI runs gitleaks, and GitHub push protection is on (the repo is public).
+
+### 4.11 Voice
+
+A recording is untrusted twice over: anyone nearby can speak, and speech recognition makes mistakes. So a transcript has no power. It lands in the message box, and only the user can send it (a test hears a spoken yes with an order waiting, and checks that nothing is ordered). The endpoint takes the web app's session only, checks the caller, the origin and the limits before it reads the body, accepts five audio types up to 1 MB, and is counted per user, because Groq's 100 recordings a day are shared.
 
 ## 5. Enforcement matrix with test ids
 

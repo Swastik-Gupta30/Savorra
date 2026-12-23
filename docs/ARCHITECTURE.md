@@ -290,7 +290,7 @@ flowchart LR
 | Migrations and seed | Run in the production build only (never from a preview deployment). Both are safe to repeat. |
 | Rate limits and Groq budget | Kept in Postgres (`rate_limits`, `llm_quota`), because memory is per instance. |
 | Genie → MCP | An HTTP call to the deployment's own production URL, taken from configuration (`PUBLIC_BASE_URL`), **never** from the request's `Host` header, because the call carries a user's agent token. |
-| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `LLM_REQUESTS_PER_MINUTE`, `LLM_RESERVE_REQUESTS`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `ADMIN_EMAILS`, `EVAL_TOKEN_TTL_DAYS`. |
+| Config | Env vars in Vercel: `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `GROQ_API_KEY`, `GENIE_MODEL` (default `openai/gpt-oss-120b`), `GENIE_UNDERSTAND_MODEL` (default `openai/gpt-oss-20b`), `GENIE_FALLBACK_MODELS` (default `qwen/qwen3.8-27b`), `GENIE_NARRATION` (`llm` or `template`), `GENIE_DAILY_TURN_CAP`, `VOICE_MODEL` (default `whisper-large-v3`), `VOICE_DAILY_CAP`, `LLM_REQUESTS_PER_MINUTE`, `LLM_RESERVE_REQUESTS`, `SIM_TIME_SCALE`, `ENFORCE_SCHEDULE`, `CONFIRMATION_TTL_SECONDS`, `PUBLIC_BASE_URL`, `EVAL_TOKEN_TTL_DAYS`. |
 | Health | `/healthz` (function alive, **no database query**), `/readyz` (DB reachable, dataset loaded by this version of the enrichment). |
 | Cold starts | The function and the database both sleep when idle (Neon after 5 minutes). An external monitor pings `/healthz` often and `/readyz` with an MCP `tools/list` canary **only hourly**: waking the database every few minutes would use up the free plan's 100 compute-hours before the month ends. |
 
@@ -300,7 +300,7 @@ flowchart LR
 twiggy-genie/
 ├─ apps/
 │  ├─ server/            # Express app: REST, /mcp, SSE, agent wiring
-│  └─ web/               # React SPA (Vite): chat, trace, cart, tracking, settings, eval dashboard
+│  └─ web/               # React SPA (Vite): chat, trace, cart, voice, tracking, settings
 ├─ packages/
 │  ├─ domain/            # pricing, eta, policy, lexicon, sanitizer (pure, 100% unit-tested)
 │  ├─ schemas/           # zod contracts shared by REST, MCP, agent, web

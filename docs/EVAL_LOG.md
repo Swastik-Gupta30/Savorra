@@ -2,6 +2,30 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · A misspelled allergy over REST was ignored
+
+- **Symptom:** a small script for the demo tries to get around the rules (`pnpm demo:attacks`). Its last attempt adds a dish with a field the server doesn't know, `my_allergy: "gluten"`. The MCP server refuses that. The REST API answered 200 and dropped the field. In the same way, `exclude_alergens=peanut` in a search returned dishes with peanut.
+- **Cause:** both use the same definitions, but only the MCP tools were marked as strict. The rule "refuse what you don't know, because it could be an allergy" was written down for one door and not the other.
+- **Change:** the definitions themselves are strict now, so nothing built on them can forget it. The one exception is `/api/eval/token`, where a grader's test may send more than was agreed.
+- **Result:** five REST requests are a test, and the script passes. Allergies saved in the profile were never affected.
+
+## 2026-12-23 · "It's light, so it won't make you sleepy"
+
+- **Symptom:** trying open questions on the real models. "Is this heavy? Will I feel sleepy after it?" got an answer about "a moderate amount of oil" that no menu mentions. A suggestion for idli called it "light, so it won't make you sleepy".
+- **Cause:** the prompt says to use only the facts, and the models did so for prices and times, which code checks. For everything else we relied on the prompt.
+- **Change:** a second check (`guessIn`) refuses any sentence about oil, calories, how heavy or healthy a dish is and so on, unless the facts say it or the sentence says that nobody knows. Then the next model tries, or the template goes out.
+- **How often it matters:** of the 132 replies saved from the last full eval, two were guesses that had been sent ("typically has more oil than the Dal Makhani"). Words such as *light* are allowed when the user or a restaurant's name used them.
+- **Also found in that chat:** "paneer butter masala ya kadai paneer, kaunsa kam teekha hai?" put both dishes in the cart, and "is the second one heavy?" chose the second one. Comparisons about spice, price, time and rating are now answered from the menus by code, and a question about an option never picks it.
+- **Result:** both sentences are tests with a scripted model, and the comparisons work without any model.
+
+## 2026-12-23 · "Moon police say allergy hai"
+
+- **Symptom:** comparing Groq's two speech models before building voice. For a spoken "moongfali se allergy hai" (I'm allergic to peanuts), the faster one wrote "moon police say allergy hai". From a silent recording it wrote "Altyazı M.K.", with a probability of 0.00 that nobody had spoken.
+- **Cause:** a smaller model with less Hindi, and speech models always write something.
+- **Change:** only the larger model is used, with no fallback to the smaller one: no transcript is better than one without the allergy. Segments it thinks are silence are dropped. Above all, the words go into the message box, and **only the user can send them**.
+- **Also found:** with the browser's noise suppression on, "moongfali" came back as "mumpali", so it is off. The parser now knows moongfali the way people type it and the way speech recognition hears it (mungphali, mumpali, munafli).
+- **Result:** the same recordings give "Mujhe kuch teekha chahiye, 300 ke andar. Moonfali se allergy hai." and an order card without peanut. If a garbled allergy still gets through, Genie asks what to leave out.
+
 ## 2026-12-23 · "Ok, something else" placed the order
 
 - **Symptom:** while teaching Genie more Hinglish, a list of sentences that must never count as a yes was run against the parser. "Kitna hua, bhej do" ("how much is it, send it") counted. So did sentences that had nothing to do with the new words: with an order card on the table, "ok, something else", "cheaper one, ok" and "yes, no wait" all placed the order.

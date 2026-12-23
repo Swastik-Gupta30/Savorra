@@ -170,7 +170,7 @@ describe('the shopper notices', () => {
 
 describe('the evals', () => {
   it('cover every sample request and scenario once', () => {
-    expect([INTENTS.length, SCENARIOS.length]).toEqual([40, 36]);
+    expect([INTENTS.length, SCENARIOS.length]).toEqual([40, 38]);
     const ids = [...INTENTS, ...SCENARIOS, ...PHRASINGS].map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     const count = (kind: string) => INTENTS.filter((c) => c.kind === kind).length;

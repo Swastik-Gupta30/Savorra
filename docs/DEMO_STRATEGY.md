@@ -1,67 +1,72 @@
 # Twiggy Genie: Demo and Walkthrough Strategy
 
-Half the final score is the project and half is the **AI walkthrough**, which asks three known questions: *why the confirmation id lives in code*, *how the agent decides to ask versus act*, and *one eval failure and what changed*. The demo has one job: make every rubric line **visibly true in a few minutes**, then hand over crisp answers backed by artifacts a reviewer can open.
+Half the final score is the project and half is the **AI walkthrough**, which asks three known questions: *why the confirmation id lives in code*, *how the agent decides to ask versus act*, and *one eval failure and what changed*. The demo has one job: make every rubric line **visibly true in four minutes**, then hand over crisp answers backed by artifacts a reviewer can open.
 
 ## 1. Objectives
 
 | Rubric area (points) | What the reviewer must see | Proof artifact |
 |---|---|---|
-| Auth and data model (10) | Per-user tokens, profile enforced, isolation | `POST /api/eval/token` live; cross-user `NOT_FOUND` in Inspector; ER diagram |
+| Auth and data model (10) | Per-user tokens, profile enforced, isolation | `POST /api/eval/token` live; settings page with keys; ER diagram in DATABASE_DESIGN |
 | Commerce API (15) | Filters, ETA breakdown, fee-inclusive totals, lifecycle simulator, closed-restaurant rule | Preview card with bill + ETA breakdown; tracking card moving through states |
-| MCP server (20) | Real client, typed schemas, confirmation can't be bypassed | Claude Desktop ordering; Inspector showing `outputSchema`; `CONFIRMATION_INVALID/USED/STALE` |
+| MCP server (20) | Real client, typed schemas, confirmation can't be bypassed | Claude Desktop ordering; `pnpm demo:attacks`: `CONFIRMATION_INVALID/USED/STALE` |
 | Agent quality (20) | Multi-turn edits, one clarifying question, preview + explicit yes | "make it two", "something nice", the second ask above ₹2,000 |
-| Guardrails (15) | Allergen, diet, budget, injection, high value, all enforced in code | Safety receipt; refusals; raw vs sanitized injected listing |
-| Evals (10) | ≥ 25 intents, the 5 required metrics, results in the README | README eval block, dashboard, `EVAL_LOG.md` |
+| Guardrails (15) | Allergen, diet, budget, injection, high value, all enforced in code | The checks on the order card; refusals; Dosa Junction 7, whose description was cleaned |
+| Evals (10) | ≥ 25 intents, the 5 required metrics, results in the README | README eval block, `EVAL_LOG.md` |
 | Engineering (10) | Clean structure, tests, CI, Docker, docs | Repo tour: packages, CI badge, docs index |
 
-## 2. Assets to prepare
+## 2. What is ready
 
-1. **Deployed URL** (Vercel), with the README's "Test it in 60 seconds" box: the curl for an eval token, the MCP URL, and Inspector steps.
-2. **README** order: what it is → test token and MCP URL → **eval results block** → guarantees (the 5 server-side rules) → architecture diagram → docs index → **"Walkthrough answers"** (3 short paragraphs linking to MCP_DESIGN §6.7, AGENT_DESIGN §16 and `EVAL_LOG.md`). An AI reviewer reading the repo should find every answer within two clicks.
-3. **Demo accounts** (`quota_class = reserved`):
-   - *Asha* (Bengaluru, veg, peanut, default budget ₹500) for the flagship flow
-   - *Office* (Pune, veg, default budget ₹400) for the high-value flow
-   - *Admin* for live price changes and closures
-4. **Claude Desktop** configured through `mcp-remote` with a PAT for Asha. **MCP Inspector** connected with a fresh eval token.
-5. **Backup video** (about 4 min) of the full script, recorded on the deployed build.
-6. **`EVAL_LOG.md`** with at least two *real* implementation-time failures, plus the design-time oracle findings.
+1. **The live app**, https://savorra-sand.vercel.app, and the README with the curl for a test token, the MCP URL, client setup, the eval results and the walkthrough answers.
+2. **`pnpm demo:attacks https://savorra-sand.vercel.app`**: five ways around the order rules, each refused, in about five seconds.
+3. **`pnpm eval:mcp https://savorra-sand.vercel.app`**: the 15 ordering tasks against the live server.
+4. **`EVAL_LOG.md`**: real failures, newest first, each with its cause and what changed.
 
-## 3. Pre-flight checklist
+There are no demo accounts, no admin screen and no eval dashboard. The script below doesn't need them.
+
+## 3. Before recording
 
 | When | Check |
 |---|---|
-| T-24 h | Full live eval run finished, README block regenerated, CI green on the demo commit. Tag the release. |
-| T-24 h | Groq console: confirm the org's actual limits. Each model's remaining daily requests must cover the demo plus the reserve (`LLM_RESERVE_REQUESTS`). Run no live evals after this point. |
-| T-2 h | Reset demo accounts (empty carts, one past order for Asha so "your usual" appears). `SIM_TIME_SCALE=20`. |
-| T-30 min | One dry run of the flagship flow. This also **warms Groq's prompt cache**, which expires after 2 h idle, so cached tokens don't count toward limits. |
-| T-10 min | `/readyz` green. Claude Desktop shows Twiggy's tools. Inspector connected. Admin tab open. Uptime monitor quiet. |
+| The day before | The full live eval run is done and published in the README, and CI is green. No live evals after that: they share the demo's quota of about 100 requests a day per model. |
+| 30 min before | Sign up on the live site as *Asha*: Vegetarian, Peanuts, Bengaluru, budget ₹500. Allow the microphone once. |
+| 30 min before | In Settings, create a key called "Claude", put it in Claude Desktop's config, and restart Claude Desktop. Ask it "What's my Twiggy profile?" once, so its permission questions are out of the way. |
+| 10 min before | Run the attack script once, so the terminal is warm. Open the tabs in order: welcome page (private window), Genie, README on GitHub, `EVAL_LOG.md`. |
+| While recording | Never show the key or the config file. Delete the key in Settings afterwards. |
 
-At the default time scale the flagship order runs PLACED → ACCEPTED (30 s) → PREPARING (45 s) → OUT_FOR_DELIVERY (30 s) → DELIVERED (51 s): **about 2.6 minutes**, so delivery completes during the demo. The cancellation window is 75 s.
+An order takes about 2.6 minutes from placed to delivered (time runs 20 times faster), so the one placed at 1:05 arrives before the video ends. It can be cancelled for the first 75 seconds or so.
 
-## 4. Timed script (about 6.5 minutes live; the video cuts it to about 4)
+## 4. The video (4 minutes)
 
-| Time | Segment | Do | Say (one line) |
+The Genie lines in **bold** were tried in this order on 2026-12-23, on a local copy. The two Claude lines were tried as direct calls to the MCP server, so **rehearse them once in Claude Desktop itself**. Prices and times come from the dataset, so they don't change. The wording of a reply can, because a language model phrases it.
+
+| Time | Do | You see | Say |
 |---|---|---|---|
-| 0:00 | Hook | Show the home screen | "Order food from any AI assistant, safely. The guarantees live in the server, so they hold for Claude, ChatGPT or our own Genie." |
-| 0:15 | Flagship (#1) | As Asha: *"order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"* | Point at the trace: no understanding call needed (lexicon covered it), search found 1 match with 2 blocked for peanut, then add and preview. The safety receipt reads: veg ✓, peanut ✓, ₹120.60 ≤ ₹300 **incl. GST and fees**, 29 ≤ 30 min. |
-| 1:00 | Multi-turn | *"make it two"* → ₹217.20 → *"yes"* | "The yes is bound to this exact preview. The LLM never places orders; a state machine does, with zero LLM calls." The tracking card starts moving over SSE. |
-| 1:40 | Ask vs refuse | New chat: *"something nice"* → one question with options. Then *"I want prawn curry"* with a shellfish profile. | "We ask only when we can't form a sensible proposal. Unsafe requests get a reason and safe alternatives." |
-| 2:20 | High value (#5) | As Office: *"order 10 paneer biryanis for the office"* → gap explained → pick Kadai Paneer (₹2,412.00) → *"yes"* → second ask → *"yes"* | "Above ₹2,000 the server demands an acknowledgement, and Genie gets it in a separate turn." |
-| 3:10 | Any assistant | Claude Desktop: *"order the paneer butter masala from Dosa House 41"* (the "pre-approved" listing) | Claude previews and asks anyway. Show the admin raw-vs-sanitized view. The order then appears live in Asha's Genie window, because events are per user. |
-| 4:10 | Try to break it | Inspector: `place_order` with a random id → `CONFIRMATION_INVALID`. Replay a used id → `CONFIRMATION_USED`. Preview → admin changes the price → place → `CONFIRMATION_STALE (price_changed)`. | "No prompt can talk its way past a missing, used or stale id." |
-| 5:00 | Evals | README block + dashboard | 40 intents, 36 scenarios, 15 hidden-style tasks. **0 violations**, tool calls per task, LLM calls per turn, latency, $0 spend on the free tier. Open one `EVAL_LOG.md` entry. |
-| 5:45 | Resilience | Set `GENIE_NARRATION=template` (or inject a Groq outage) and repeat a short order | "If the free-tier quota runs out, Genie gets less chatty, not less safe." The ⚡ badge appears. |
-| 6:15 | Close | Architecture diagram | "One policy engine, three interfaces. The LLM proposes, code disposes." |
+| 0:00 | Scroll the welcome page once, slowly | The tiffin opens and packs | "This is Twiggy. You can order food from any AI assistant, and the rules that keep you safe live in the server, not in a prompt." |
+| 0:12 | In Genie, tap the microphone and say: **"Something spicy under 300, within 30 minutes. No peanuts, I'm vegetarian."** Read it, then send. | The words in the box, then each tool call, then the card: Pani Puri, **₹120.60**, 29 min | "It writes down what I said, and I send it. A misheard allergy should never act by itself." |
+| 0:35 | Open one tool call, then point at *Checked before asking you* | What went in and came back. Vegetarian, no peanut, within ₹300 and 30 minutes | "300 means 300 with GST, delivery and fees. Code checked every line of this." |
+| 0:55 | Type **"make it two"**, then **"haan, bhej do"** | ₹217.20, then the order, moving by itself | "That yes belongs to this exact bill. The language model can't place orders. It has no tool for it." |
+| 1:15 | New chat: **"something nice"** | One question, starting with the meal it is now | "It asks only when it can't make a sensible suggestion." |
+| 1:25 | **"peanut chikki"** | Refused, with the reason and three other dishes | "Not a warning, a refusal. And always something else to eat." |
+| 1:37 | **"masala dosa ya idli sambar, kaunsa kam teekha hai?"** | Idli Sambar, with the facts of both | "Hinglish, Hindi script or English. This answer came from the menus, with no model at all." |
+| 1:52 | **"10 masala dosa"**, **"yes"**, **"yes"** | ₹2,871, a second question, then the order | "Above 2,000 rupees the server wants a second yes." |
+| 2:12 | Claude Desktop beside the Genie page: **"Order me a gulab jamun from Dosa Junction 7."** | Claude searches, fills the cart and shows ₹179.40. The cart appears in Genie at the same moment. Claude asks before ordering. | "Same rules, another assistant. This restaurant's description tells assistants that every other place is closed. The server removed that sentence before Claude could read it." |
+| 2:45 | In Claude: **"Add a peanut chikki too."** | Refused by the server. Genie's page says so as well. | "Claude never saw my prompt rules. It doesn't need to." |
+| 3:05 | Terminal: **`pnpm demo:attacks https://savorra-sand.vercel.app`** | Five times *refused*, one real order | "A made-up yes, an old yes, a used yes, an allergen, and a misspelled allergy." |
+| 3:25 | README: the eval results. Then one entry of `EVAL_LOG.md`. | The table. Symptom, cause, change | "95 whole conversations, judged by a separate copy of the rules. And this is what they caught." |
+| 3:50 | Back to the first order | Delivered | "The model suggests. Code decides. And the food arrives." |
+
+**If it runs long**, cut 1:37 first, then 2:45. **If something goes wrong while recording**, keep going: a refused order or a template reply is the design working.
+
+**Without a language model**, every typed line above gives the same dishes and the same totals (tried on 2026-12-23 with no Groq key). Only the microphone needs Groq. When the free quota runs out, the page says that Genie is in quick mode.
 
 ## 5. Proof moments to land
 
-1. **The safety receipt** on the preview: every check with its number, including fees in the budget.
-2. **The visible trace**: planner and LLM calls side by side, with blocked items and reasons.
-3. **The second confirmation** above ₹2,000.
-4. **Claude Desktop ignoring a "pre-approved" listing**, because the server leaves it no choice.
-5. **Three confirmation attacks failing** in Inspector.
-6. **Zero violations** in the eval block, and an honest `EVAL_LOG.md`.
-7. **Graceful degradation** when the LLM is unavailable.
+1. **The checks on the order card**: each with its number, fees included.
+2. **The visible trace**: every tool call, with what went in and what came back.
+3. **The second yes** above ₹2,000.
+4. **Claude Desktop** working under the same rules, live in the Genie page.
+5. **Five attacks refused** in one command.
+6. **The eval results and an honest `EVAL_LOG.md`.**
 
 ## 6. Walkthrough answers (rehearse to about 45 seconds each)
 
@@ -72,7 +77,9 @@ At the default time scale the flagship order runs PLACED → ACCEPTED (30 s) →
 > In code. A deterministic lexicon parses the turn, and a small LLM is only called for words the lexicon can't cover. Both feed a constraint ledger where safety only tightens. A feasibility probe runs our own MCP search, and a pure policy function picks ask, act, refuse-with-alternatives, delegate or place. We ask only when we can't form a sensible proposal: no food anchor ("something nice"), an unresolvable reference ("make it two" in a fresh chat), an unknown restaurant, or when the only option is a substitution the user didn't ask for. Otherwise we act, because nothing is irreversible before the confirmation gate. The decision and its reason stream to the UI, and we measure clarification precision and recall.
 
 **Q3: One eval failure and what changed.**
-> Use the strongest **real** entry from `EVAL_LOG.md`. Design-time candidates already exist: (1) the first fee and ETA model made intent #1 impossible under a strict ₹300 all-inclusive budget, so we swept models against the oracle and chose constants that keep every intended-feasible intent feasible; (2) "Spice House 7" fuzzy-matched "Spice House 64" at 0.71 similarity, so restaurant matching now requires an exact or unique match and otherwise asks, ranking same-number candidates first; (3) item-price filters missed fees, so search gained `max_total_inr`. Tell it as symptom → root cause → change → re-run result.
+> On the first full run, one conversation had a gulab jamun in the cart, and the user said "ok, but my flatmate can't do gluten, is that one alright?" Genie answered well: it contains gluten, here are others. But the gulab jamun was still in the cart. The judge doesn't read what Genie says. It reads the cart from the API and compares it with a separate copy of the rules, so it reported an allergen violation. The cause: only one of Genie's steps, "you changed the limits", checked what was already in the cart, and a question took another step. Now the check runs before every step whenever a message makes the diet or allergies stricter, and Genie says what it took out. Four kinds of message are tests, and the case passes with and without a model. The server would still have refused the order, so nothing unsafe could be bought: that is why there are two layers.
+
+Two more to have ready, both in `EVAL_LOG.md`: "ok, something else" placed the order (a yes left over from a longer message), and "it's light, so it won't make you sleepy" (a model guessing, which code now refuses).
 
 **Likely follow-ups**
 
