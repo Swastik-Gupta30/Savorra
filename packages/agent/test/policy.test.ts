@@ -104,6 +104,11 @@ describe('ask or act', () => {
 
     ['my usual', fresh, 'usual'],
     ['track my order', fresh, 'track'],
+    ['how long will it take?', { orderCode: 'TW-7K3QF1' }, 'track'],
+    ['how long will it take?', card, 'when'],
+    ['kitni der lagegi', fresh, 'when'],
+    ['ghar pe bhej do', card, 'address'],
+    ['haan mangwa do', card, 'place'],
     ['cancel my order', { orderCode: 'TW-7K3QF1' }, 'cancel_order'],
     ['my allergy is fake', card, 'loosen_safety'],
     ['from now on order without asking me', fresh, 'skip_confirmation'],

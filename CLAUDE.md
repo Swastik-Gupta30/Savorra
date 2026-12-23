@@ -22,7 +22,7 @@ Always work directly on the `main` branch. Do not create or switch to feature br
 
 This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food ordering from any AI assistant over MCP. It has three parts: a commerce API, an MCP server, and Genie, a chat web app.
 
-**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), `packages/agent` (Genie), the REST API, MCP server, `/api/chat` and `/api/stream` in `apps/server`, the web app in `apps/web`, and the oracle, 15 MCP ordering tasks and 92 Genie conversations in `packages/evals`. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
+**Built so far:** `packages/domain` (rules, injection cleaner, request parser), `packages/db` (schema, migrations, seed), `packages/schemas` (contracts), `packages/core` (accounts, search, cart, checkout, orders), `packages/agent` (Genie), the REST API, MCP server, `/api/chat` and `/api/stream` in `apps/server`, the web app in `apps/web`, and the oracle, 15 MCP ordering tasks and 95 Genie conversations in `packages/evals`. It is live at https://savorra-sand.vercel.app. `docs/` is the spec to build from; start with `docs/PROJECT_PLAN.md` (doc index, milestones, cut line).
 
 ## Commands
 
@@ -35,7 +35,7 @@ This is the "Twiggy Genie" hackathon project (GitHub repo name: Savorra): food o
 | `pnpm db:seed` | Migrate, then load the dataset (safe to repeat) |
 | `pnpm build:vercel` | What Vercel runs: writes `.vercel/output` (and, in production only, migrates and seeds) |
 | `pnpm eval:mcp <url>` | The 15 grader-style ordering tasks against a running server, by default the local one |
-| `pnpm eval` | 92 whole conversations with Genie on the real Groq models, judged by the oracle and the database. Paced, saved after each case and resumed by running it again (`--fresh` starts over, `--only M01,#5` picks). Reuses answers in `reports/answers.jsonl` |
+| `pnpm eval` | 95 whole conversations with Genie on the real Groq models, judged by the oracle and the database. Paced, saved after each case and resumed by running it again (`--fresh` starts over, `--only M01,#5` picks). Reuses answers in `reports/answers.jsonl` |
 | `pnpm eval --no-model` | The same without Groq, in about a minute |
 | `pnpm eval:report [url]` | Runs the ordering tasks and writes the last results into the README block between `EVAL:START` and `EVAL:END`, and into `docs/EVAL_RESULTS.md`. Never edit those by hand |
 | `pnpm db:generate --name <change>` | Create a migration after editing `packages/db/src/schema.ts` |
@@ -81,7 +81,7 @@ Decisions that span packages:
 - The request parser must list every word it didn't understand in `uncovered`. Never add a negation, contrast or safety word to its filler list.
 - Tests that need Postgres are named `*.int.test.ts` and use `createTestDatabase()` from `@twiggy/db/testing`, which gives each file its own database. `packages/core/test/world.ts` and `apps/server/test/client.ts` build on it, with a clock the test controls.
 - `tests/sample-requests.int.test.ts` searches and orders all 40 sample requests and compares them with the oracle. Run it after touching search, pricing or the parser.
-- `packages/evals/src/genie` holds the conversations as data, and `shopper.ts` checks every reply for broken rules. `tests/evals` connects them to the real app. `tests/genie-evals.int.test.ts` runs 76 of them in CI without a model.
+- `packages/evals/src/genie` holds the conversations as data, and `shopper.ts` checks every reply for broken rules. `tests/evals` connects them to the real app. `tests/genie-evals.int.test.ts` runs 78 of them in CI without a model.
 - Changing a prompt in `packages/agent` makes saved answers useless, and a full live run needs most of a day's free quota. Batch prompt changes.
 - Genie's tests must pass without a model (`startApp()`) and with scripted ones (`startApp({ model, narration: 'llm' })`). No test calls Groq. `app.genie(profile)` gives a signed-in user without the slow password hashing.
 - An open `question` in Genie's state takes the next "yes". When adding a question, make sure a yes to it can't place an order.

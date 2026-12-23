@@ -252,7 +252,7 @@ describe('never hides what it did not understand', () => {
     ['biryani for 300', ['300']],
     ['something oily', ['oily']],
     ['no nut allergy', ['no', 'nut', 'allergy']],
-    ['मुझे खाना चाहिए', ['मुझे', 'खाना', 'चाहिए']],
+    ['给我点吃的', ['给我点吃的']],
     ['a special', ['special']],
     ['constructor', ['constructor']],
   ])('%s', (message, uncovered) => expect(parseRequest(message).uncovered).toEqual(uncovered));

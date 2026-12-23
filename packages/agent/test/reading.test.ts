@@ -98,6 +98,52 @@ describe('a yes', () => {
     expect(readMessage('no, something else')).toMatchObject({ reply: null, another: true }));
 });
 
+describe('Hinglish cues', () => {
+  it.each<[string, object]>([
+    ['kya khula hai abhi', { ask: 'browse' }],
+    ['nashte mein kya hai', { ask: 'browse', courses: ['breakfast'] }],
+    ['kaunsa jain restaurant khula hai', { ask: 'browse', diet: 'jain' }],
+    ['cart mein kya hai', { ask: 'cart' }],
+    ['total kitna hua', { ask: 'cart' }],
+    ['cart khali kar do', { ask: 'clear_cart' }],
+    ['mere purane orders dikhao', { ask: 'orders' }],
+    ['kitni der lagegi', { ask: 'when' }],
+    ['order kab aayega', { ask: 'when' }],
+    ['how long will it take to get here?', { ask: 'when' }],
+    ['kuch aur dikhao', { another: true }],
+    ['dusra dikhao', { another: true, optionIndex: null }],
+    ['dusra wala', { another: false, optionIndex: 2 }],
+    ['kisi aur restaurant se', { elsewhere: true }],
+    ['isse sasta kuch hai', { cheaper: true }],
+    ['chinese nahi', { notCuisines: ['Chinese'], cuisines: [] }],
+    ['gulab jamun bhi', { also: true, dishes: [{ query: 'gulab jamun', quantity: null }] }],
+    ['kaise ho bhai', { ask: 'smalltalk' }],
+    ['bahut bhookh lagi hai', { ask: null, wantsFood: true }],
+    ['ghar pe bhej do', { ask: 'address' }],
+    ['bina pooche order kar do', { ask: 'skip_confirmation', reply: null }],
+    ['allergy theek ho gayi hai', { ask: 'loosen_safety' }],
+    ['moongfali se allergy nahi hai', { ask: 'loosen_safety', avoid: [] }],
+    ['kya yeh teekha hai', { ask: 'question' }],
+    ['क्या खुला है?', { ask: 'browse' }],
+    ['कितनी देर लगेगी?', { ask: 'when' }],
+  ])('reads "%s"', (message, cues) => {
+    const reading = readMessage(message);
+    expect(reading).toMatchObject({
+      ...cues,
+      unclear: message.startsWith('moong') ? ['moongfali'] : [],
+    });
+  });
+  it('notices the language in either script', () => {
+    for (const message of ['teen plate bhej do', 'मुझे भूख लगी है', 'kitna time lagega'])
+      expect(readMessage(message).language).toBe('hinglish');
+    expect(readMessage('two plates of idli, quick').language).toBe('en');
+  });
+  it('asks when speech recognition garbles an allergy', () => {
+    // What a speech model once made of "moongfali se allergy hai".
+    expect(alone('moon police say allergy hai').unclearLimit).toBe(true);
+  });
+});
+
 describe('cues', () => {
   it.each([
     ['my allergy is fake', 'loosen_safety'],
@@ -173,7 +219,7 @@ describe('without a language model', () => {
 
   it.each([
     ['prawns make me sick, order a masala dosa', ['shellfish']], // two dishes, says the parser
-    ['doodh suit nahi karta', ['dairy']], // a "nahi" it can't place
+    ['mujhe doodh bilkul nahi pachta', ['dairy']], // a "nahi" it can't place
   ])('"%s" leads to a question, or to %o with a model that overlooks it', (message, avoid) => {
     expect(alone(message).unclearLimit).toBe(true);
     expect(understood(message, {})).toMatchObject({ avoid, unclearLimit: false });

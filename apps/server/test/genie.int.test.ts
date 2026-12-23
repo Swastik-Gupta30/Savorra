@@ -241,6 +241,28 @@ describe('changing an order in the chat', () => {
     expect((await say('haan')).order?.bill.total_inr).toBe(120.6);
   });
 
+  it.concurrent('takes a whole order in Hindi script', async () => {
+    const { say, orders } = await app.genie({ allergens: [] });
+    const card = await say('मुझे कुछ तीखा चाहिए, 300 के अंदर, 30 मिनट में, मूंगफली से एलर्जी है, मैं शाकाहारी हूं');
+    expect(itemsOf(card)).toEqual(['1 Pani Puri (Regular)']);
+    expect(card.text).toContain('Order karne ke liye');
+    expect(itemsOf(await say('दो कर दो'))).toEqual(['2 Pani Puri (Regular)']);
+    expect(await orders()).toEqual([]);
+    expect((await say('हां, भेज दो')).order?.bill.total_inr).toBe(217.2);
+  });
+
+  it.concurrent('says how long an order takes without a language model', async () => {
+    const { say, orders } = await app.genie(veg);
+    expect((await say('how long does delivery take?')).options.length).toBeGreaterThan(0);
+    const { preview } = await say('masala dosa');
+    const reply = await say('sounds lovely, how long will it take to get here?');
+    expect(reply.text).toContain(`About ${preview?.eta_minutes} minutes from when you confirm`);
+    expect(reply.preview?.bill).toEqual(preview?.bill);
+    expect(await orders()).toEqual([]);
+    const { order } = await say('yes');
+    expect((await say('kitni der lagegi?')).order?.code).toBe(order?.code);
+  });
+
   it.concurrent('never suggests what the user just ruled out', async () => {
     const { say } = await app.genie({ city: 'Delhi' });
     await say('something spicy');

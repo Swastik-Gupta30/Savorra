@@ -23,6 +23,46 @@ export const SPELLINGS: ReadonlyMap<string, string> = new Map([
   ['bohot', 'bahut'],
   ['bohut', 'bahut'],
   ['upto', 'up to'],
+  // Hinglish has no fixed spelling, so the rules below only ever see one of them.
+  ...(
+    [
+      ['nahi', 'nahin nhi nahii nehi nai'],
+      ['chahiye', 'chahie chaiye chaahiye chahiyee chahea'],
+      ['kar do', 'kardo krdo kardijiye'],
+      ['kar', 'kr'],
+      ['rehne', 'rahne'],
+      ['karo', 'kro'],
+      ['de do', 'dedo dedijiye'],
+      ['bhej do', 'bhejdo'],
+      ['hata do', 'hatado'],
+      ['mangwa do', 'mangwado mangado mangwadijiye'],
+      ['mangwa lo', 'mangwalo mangalo'],
+      ['mangwa', 'manga mangva'],
+      ['mangwao', 'mangao mangvao mangwaao'],
+      ['doodh', 'dudh'],
+      ['meetha', 'mitha meethi'],
+      ['bhookh', 'bhook bhuk bhukh'],
+      ['bhookha', 'bhukha bhuka bhooka bhukhi bhookhi'],
+      ['zyada', 'jyada jada zada ziyada'],
+      ['thoda', 'thora thodi thode'],
+      ['mirch', 'mirchi'],
+      ['nashta', 'nashte naashta naashte'],
+      ['theek', 'thik thek'],
+      ['accha', 'acha achha achcha achi achhi acchi'],
+      ['pehla', 'pahla pehli pahli'],
+      ['dusra', 'doosra dusri doosri'],
+      ['teesra', 'tisra teesri tisri'],
+      ['akhri', 'aakhri aakhiri akhiri'],
+      ['wala', 'waala vala'],
+      ['yeh', 'ye'],
+      ['hoon', 'hun hu'],
+      ['ise', 'isko isse ishe'],
+      ['daal', 'dalo daalo daaldo'],
+      ['bhai', 'bhaiya bhaiyya bhaia'],
+      ['rupaye', 'rupay rupya rupaiya rupaiye'],
+      ['aayega', 'ayega aega aayegi ayegi'],
+    ] as const
+  ).flatMap(([usual, others]) => others.split(' ').map((other) => [other, usual] as const)),
 ]);
 
 const anyOf = (terms: readonly string[]) =>
@@ -104,7 +144,11 @@ export const FILLER = new Set(
     plate plates portion portions serving servings rs rupees inr budget price total cost
     minute minutes min mins time
     mujhe mujhko hume humein hum main mai mera meri mere hai hain ho hoon hu ka ki ke ko se mein
-    par aur ya bhi toh to kuch koi chahiye chahie dena de do dijiye dedo lao la mangwao manga
-    mangao khana khane khaana wala wali wale bhai yaar ji karo kar karna abhi aaj rupaye
+    par aur ya bhi toh to kuch koi chahiye dena de do dijiye lao la lo lena mangwao mangwa mangwana
+    khana khane khaana khani khata khati khate khaun khilao khila wala wali wale bhai yaar ji karo
+    kar karna karni abhi aaj ab rupaye bhej bhejo bhejna bhejiye dikhao dikha batao bata lagi laga
+    kya kaun kaunsa kaunsi yeh wo woh ise iska iske isme uska usme inka apna apni sa si se h tha thi
+    raha rahi rahe hota hoti milega milegi mil sakta sakti sakte tum tumhe aap aapka aapki garam
+    garma jo hi daal rakhna rakho accha saath chalega chalegi liye
   `),
 );

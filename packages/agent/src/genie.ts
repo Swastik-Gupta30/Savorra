@@ -381,6 +381,8 @@ async function carryOut(t: Turn, plan: Plan, action: CardAction | null): Promise
       return pastOrders(t);
     case 'browse':
       return browse(t);
+    case 'when':
+      return howLong(t);
     case 'delegate':
       return delegate(t);
     case 'smalltalk':
@@ -521,6 +523,27 @@ async function askChange(t: Turn): Promise<Outcome> {
     ],
     question: { about: 'change' },
   };
+}
+
+/** Delivery time is a fact, so code answers. */
+async function howLong(t: Turn): Promise<Outcome> {
+  if (t.state.preview || (await viewCart(t)))
+    return showOrder(t, [], ({ eta_minutes }) =>
+      say(
+        t,
+        `About ${eta_minutes} minutes from when you confirm.`,
+        `Confirm karne ke baad lagbhag ${eta_minutes} minute.`,
+      ),
+    );
+  const { options, question } = t.state;
+  const depends = say(
+    t,
+    'That depends on the restaurant, so I show the time with every dish.',
+    'Yeh restaurant par depend karta hai, isliye har dish ke saath time dikhati hoon.',
+  );
+  if (options.some((o) => o.pick))
+    return { say: `${depends}\n${optionList(options)}`, options, question };
+  return askFood(t, depends);
 }
 
 async function smalltalk(t: Turn): Promise<Outcome> {

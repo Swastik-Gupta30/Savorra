@@ -1,3 +1,4 @@
+import { romanize } from './lexicon/hindi';
 import { cleanText, containsPhrase, stemmedWords } from './text';
 import { ALLERGENS, type Allergen } from './types';
 
@@ -127,7 +128,7 @@ export function parseAllergens(terms: readonly string[]): AllergenSelection {
   const found: Allergen[] = [];
   const custom = new Map<string, string>();
   for (const term of terms) {
-    const text = cleanText(term.replaceAll('_', ' ')).toLowerCase();
+    const text = romanize(cleanText(term.replaceAll('_', ' '))).toLowerCase();
     const normalized = key(text);
     if (normalized === '') continue;
     const known = BY_KEY.get(normalized);

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INTENTS, SCENARIOS, runCase, type Case } from '../packages/evals/src/index';
 import { startWorld, type Host } from './evals/host';
 
-// The 40 sample requests and 36 scripted conversations of `pnpm eval`, without a language model.
+// The 40 sample requests and 38 scripted conversations of `pnpm eval`, without a language model.
 // The independent oracle decides what is right, so the results here never depend on Groq.
 let host: Host;
 beforeAll(async () => {

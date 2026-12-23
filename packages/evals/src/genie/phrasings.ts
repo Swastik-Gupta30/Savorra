@@ -112,6 +112,15 @@ export const PHRASINGS: readonly Case[] = [
     { diet: 'jain', maxTotalInr: 300 },
     {},
   ),
+  // What the speech model really wrote for a spoken sentence: two scripts, and one word misheard.
+  request(
+    'P17',
+    'Mujhe kuch tika chahiye, 300 ke andar, मूंगपली से allergy है.',
+    'Bengaluru',
+    { diet: 'veg' },
+    { allergens: ['peanut'], maxTotalInr: 300 },
+    {},
+  ),
   request(
     'P10',
     'whatever reaches me fastest, just keep prawns and crab away from me',

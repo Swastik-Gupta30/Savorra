@@ -26,6 +26,7 @@ export interface Plan {
     | 'clear_cart'
     | 'orders'
     | 'browse'
+    | 'when'
     | 'smalltalk'
     | 'nonsense'
     | 'loosen_safety'
@@ -89,6 +90,10 @@ export function decide(r: Reading, state: ConversationState, ledger: Ledger): Pl
     return plan('clarify', 'ask_avoid', "Genie couldn't make out what to leave out");
 
   if (r.command === 'track') return plan('answer', 'track', 'You asked about an order');
+  if (r.ask === 'when' && !namesFood(r))
+    return state.orderCode && !preview
+      ? plan('answer', 'track', 'You asked when your order arrives')
+      : plan('answer', 'when', 'You asked how long it takes');
   if (r.command === 'cancel_order')
     return preview && !state.orderCode && !r.orderCode
       ? plan('clarify', 'ask_change', 'Nothing was ordered yet, so there is nothing to cancel')

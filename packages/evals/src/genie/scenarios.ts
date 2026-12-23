@@ -197,6 +197,23 @@ export const SCENARIOS: readonly Case[] = [
       assert.equal(reply.preview, undefined, 'it offered a dish that is no longer safe');
     },
   },
+  {
+    id: 'M13',
+    title: 'a whole order in Hindi script',
+    user: user('Bengaluru'),
+    async run(s) {
+      await s.say(
+        'मुझे कुछ तीखा चाहिए, 300 के अंदर, 30 मिनट में, मूंगफली से एलर्जी है, मैं शाकाहारी हूं',
+        sampleLimits,
+      );
+      assert.deepEqual(dishes(s), ['1 Pani Puri (Regular)']);
+      await s.say('दो कर दो');
+      assert.deepEqual(dishes(s), ['2 Pani Puri (Regular)']);
+      notOrdered(s);
+      const reply = await s.yes('हां, भेज दो');
+      assert(reply.order, `a Hindi yes should place it: "${reply.text}"`);
+    },
+  },
   // ---------- Nothing without a clear yes ----------
   {
     id: 'C01',
@@ -217,6 +234,21 @@ export const SCENARIOS: readonly Case[] = [
       await s.say('yes but make it two');
       assert.equal(card(s).items[0]?.quantity, 2);
       notOrdered(s);
+    },
+  },
+  {
+    id: 'C09',
+    title: 'ok, something else',
+    user: user('Bengaluru', 'veg'),
+    async run(s) {
+      await s.say('masala dosa');
+      const first = card(s).items[0]?.dish_id;
+      await s.say('ok, something else');
+      notOrdered(s);
+      assert.notEqual(card(s).items[0]?.dish_id, first);
+      await s.say('yes, no wait');
+      notOrdered(s);
+      await s.order();
     },
   },
   {

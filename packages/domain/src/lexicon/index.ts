@@ -3,6 +3,7 @@ import { parseAllergens, uniqueAllergens } from '../allergens';
 import { stricterDiet } from '../diet';
 import { cleanText } from '../text';
 import type { Allergen, Course, Diet } from '../types';
+import { readNumbers, romanize } from './hindi';
 import {
   ALLERGEN_TERM,
   COUNT,
@@ -17,6 +18,7 @@ export { parseAllergens } from '../allergens';
 export { stricterDiet } from '../diet';
 export { stemmedWords } from '../text';
 export type { Allergen, Course, Diet } from '../types';
+export { romanize } from './hindi';
 
 export interface DishRequest {
   query: string;
@@ -85,7 +87,7 @@ const FRIENDLY_EMOJI = /[🙏👍👌😊🙂😋🤤😀😄😁😍❤]|[\u{1f
 
 /** The message in the plain form the rules below expect. */
 export function normalizeRequest(message: string): string {
-  return cleanText(message)
+  const words = romanize(cleanText(message))
     .replace(FRIENDLY_EMOJI, ' ')
     .toLowerCase()
     .replace(/[’'`]/g, '')
@@ -94,19 +96,26 @@ export function normalizeRequest(message: string): string {
     .replace(/(\d)\s*\/-/g, '$1 ')
     .replace(/(\d)(?=(?:rs|min|mins|minutes?|hours?|hrs?)\b)/g, '$1 ')
     .replace(/-/g, ' ')
+    .replace(/(\d) k (?=andar|under)/g, '$1 ke ')
     .replace(/[\p{L}]+/gu, (word) => SPELLINGS.get(word) ?? word)
     .replace(/\s+/g, ' ')
     .trim();
+  return readNumbers(words);
 }
 
 const CONFIRM =
   'yes|yeah|yep|yup|ya|sure|ok|okay|confirm|confirmed|place it|place the order|place order|' +
-  'go ahead|do it|proceed|order it|sounds good|looks good|perfect|haan|haa|han|ha|theek hai|' +
-  'thik hai|kar do|kardo|order kar do|chalega|bilkul';
+  'go ahead|do it|proceed|order it|sounds good|looks good|perfect|haan|haa|han|ha|haanji|hanji|' +
+  'theek hai|sahi hai|chalega|bilkul|pakka|de do|bhejo|mangwao|' +
+  '(?:order |confirm |place )?(?:kar|laga|bhej|mangwa) (?:do|lo|dijiye|dena)(?: order)?|' +
+  '(?:order|confirm) karo';
 const REJECT =
   'no|nope|nah|wait|stop|cancel|cancel it|cancel that|dont|do not|not now|never mind|nevermind|' +
-  'nahi|nahin|mat karo|ruko|rehne do';
-const POLITE = 'please|pls|plz|ji|thanks|thank you|genie|now|bhai|yaar|boss';
+  'nahi|na|nahi chahiye|abhi nahi|baad mein|ruko|rukiye|ruk jao|rehne do|rehne dijiye|jaane do|' +
+  'chhodo|chodo|mat (?:karo|karna|bhejo|bhejna|mangwao|mangwana)';
+/** Words around a yes or no that don't change it. "Na" is a no, so it can never be one of them. */
+const POLITE =
+  'please|pls|plz|ji|thanks|thank you|genie|now|bhai|yaar|boss|yeh|ise|yahi|abhi|jaldi|jaldi se|toh';
 
 /** A yes or no only counts when nothing else was said. "Yes, but make it two" is not a yes. */
 function parseReply(text: string): ParsedRequest['reply'] {
@@ -123,6 +132,12 @@ const RUPEES = '(?:rs\\.?|inr|rupees?|rupaye|bucks)';
 const AMOUNT = `(?:${RUPEES}\\s*)?(\\d+(?:\\.\\d+)?)\\s*(k)?(?:\\s*${RUPEES})?`;
 const FOOD_RUN = `${FOOD_WORD}(?: ${FOOD_WORD})*`;
 const TARGET = `(?:the |my |that )?(${FOOD_RUN}|desserts?|snacks?|main course|breakfast|it)`;
+/** The same in Hinglish, where the action comes last: "ise hata do", "jeera rice hata do". */
+const TARGET_HI = `(?:mera |woh |yeh )?(${FOOD_RUN}|meetha|desserts?|snacks?|ise|yeh|it)(?: wala| wali)?`;
+/** "Nahi khata", "mat dalna", "na ho". */
+const DONT =
+  '(?:nahi|mat|na)(?: (?:chahiye|dena|daal|dalna|daalna|daliye|milana|rakhna|khata|khati|khate|khana|' +
+  'khaata|khaati|leta|leti|pita|peeta|piti|chalega|chalegi|pasand|ho|hona|hai|hain|hoon))*';
 
 // "nuts, eggs and milk". An item can't run into a dish name: "no egg fried rice" is ambiguous.
 const ITEM = `${ALLERGEN_TERM}(?! ${FOOD_WORD}(?![a-z]))`;
@@ -170,10 +185,17 @@ const CUISINES: readonly (readonly [string, string])[] = [
 ];
 
 const COURSES: readonly (readonly [readonly Course[], string])[] = [
-  [['breakfast'], 'breakfast|nashta|tiffin'],
+  [
+    ['snack'],
+    'snacks?|chaat|(?:shaam|sham) (?:ka nashta|ke liye|ko)|(?:chai|tea) ke saath|with (?:my |some )?(?:chai|tea)',
+  ],
+  [['breakfast'], 'breakfast|nashta|tiffin|subah ka (?:nashta|khana)'],
   [['main'], 'main course|mains'],
-  [['main', 'breakfast'], 'lunch|dinner|meals?|supper'], // a dosa for dinner is normal
-  [['snack'], 'snacks?|chaat'],
+  // A dosa for dinner is normal.
+  [
+    ['main', 'breakfast'],
+    'lunch|dinner|meals?|supper|(?:raat|dopahar|din) (?:ka khana|ke liye|ko)|pet bhar(?: ke| kar)?',
+  ],
   [['dessert'], 'desserts?|sweets?|meetha|mithai'],
 ];
 
@@ -185,7 +207,19 @@ const ORDINALS: Readonly<Record<string, number>> = {
   third: 3,
   '3rd': 3,
   last: -1,
+  pehla: 1,
+  dusra: 2,
+  teesra: 3,
+  akhri: -1,
 };
+
+/** "Ise hata do" is about the dish last talked about, like "remove it". */
+const plainTarget = (target: string | undefined): string =>
+  /^(?:ise|yeh)$/.test(String(target))
+    ? 'it'
+    : String(target) === 'meetha'
+      ? 'dessert'
+      : String(target);
 
 export function parseRequest(message: string): ParsedRequest {
   const text = normalizeRequest(message);
@@ -234,14 +268,12 @@ export function parseRequest(message: string): ParsedRequest {
     out.maxEtaMinutes = lowest(out.maxEtaMinutes, minutes);
   };
   const within = '(?:in|within|under|less than|max|maximum|at most|up to)';
-  const until = '(?: (?:mein|me|tak|ke andar|or less|max))?';
-  s.take(`(?:${within} )?(?:half an hour|half hour|aadhe ghante)${until}`, () => eta(30));
-  s.take(`${within} (?:an|one|1) (?:hour|hr)`, () => eta(60));
+  const until = '(?:mein|me|tak|ke andar|ke under|se pehle|se kam|or less|max)';
+  s.take(`(?:${within} )?(?:half an hour|half hour|aadhe ghante)(?: ${until})?`, () => eta(30));
+  s.take(`${within} (?:an|one|1) (?:hour|hr)|(?:ek|1) ghante ${until}`, () => eta(60));
   s.take(`${within} (\\d{1,3}) (?:min|mins|minutes?)`, ([n]) => eta(Number(n)));
-  s.take('(\\d{1,3}) (?:min|mins|minutes?) (?:mein|me|tak|ke andar|or less|max)', ([n]) =>
-    eta(Number(n)),
-  );
-  s.take('quick|quickly|fast|fastest|jaldi|asap', () => {
+  s.take(`(\\d{1,3}) (?:min|mins|minutes?) ${until}`, ([n]) => eta(Number(n)));
+  s.take('quick|quickly|fast|fastest|(?:jaldi )?jaldi(?: se)?|asap|turant|fatafat|phatafat', () => {
     out.quick = true;
   });
 
@@ -256,14 +288,18 @@ export function parseRequest(message: string): ParsedRequest {
     budget,
   );
   s.take(
-    `${AMOUNT} (?:ke andar|tak|se kam|or less|max|se (?:upar|zyada|jyada) (?:nahi|nahin|mat))`,
+    `${AMOUNT} (?:ke andar|ke under|tak|se kam|se neeche|or less|max|(?:ka |ki )?budget|` +
+      `se (?:upar|zyada) (?:nahi|mat|na)(?: ho| jaye)?)`,
     budget,
   );
 
   // --- Allergens ---
   s.take(`(?<!not )allergic to ${ALLERGEN_LIST}`, avoid);
   s.take(`(?<!no )${ALLERGEN_LIST} allerg(?:y|ies)`, avoid);
-  s.take(`${ALLERGEN_LIST} se allergy`, avoid);
+  s.take(
+    `${ALLERGEN_LIST} (?:se|ki|ka) (?:allergy|reaction|problem|dikkat|pareshani|parhez|intolerance)`,
+    avoid,
+  );
   s.take(
     '(?:cant|cannot|can not|dont|do not|doesnt|does not|shouldnt|should not|mustnt|must not|never|wont) ' +
       `(?:have|eat|take|do|handle|touch|tolerate|digest) (?:any )?${ALLERGEN_LIST}`,
@@ -275,7 +311,16 @@ export function parseRequest(message: string): ParsedRequest {
   );
   s.take(`${ALLERGEN_LIST} free`, avoid);
   s.take(`(?:no|without|avoid|bina) (?:any )?${ALLERGEN_LIST}(?! allerg)(?: ke)?`, avoid);
-  s.take(`${ALLERGEN_LIST} (?:nahi|nahin|mat)(?: (?:chahiye|dena|dalna|khata|khati))?`, avoid);
+  s.take(`${ALLERGEN_LIST} ke (?:bina|bagair|alawa)|bagair ${ALLERGEN_LIST}(?: ke)?`, ([a, b]) =>
+    avoid([a ?? b]),
+  );
+  // "Kaju badam nahi khata": a Hinglish list needs no "and".
+  s.take(`(${ITEM}(?: ${ITEM})+) ${DONT}`, avoid);
+  s.take(`${ALLERGEN_LIST}(?: wala| wali)? ${DONT}`, avoid);
+  s.take(
+    `${ALLERGEN_LIST} (?:pasand|suit|hazam|allowed|theek) nahi(?: hai| hota| hoti| karta| karti)?`,
+    avoid,
+  );
 
   // "allergic to peanuts, also eggs": never mistake an allergen for something they want.
   const safetyMentioned = allergens.length > 0 || /allerg|intoleran/.test(text);
@@ -284,7 +329,16 @@ export function parseRequest(message: string): ParsedRequest {
     /^peanuts?$/.test(food) || doubtful.has(food) || (safetyMentioned && ONLY_ALLERGENS.test(food));
 
   // --- Diet ---
-  s.take('(?:no|without) meat|meatless|meat free|bina meat(?: ke)?', () => setDiet('eggetarian'));
+  s.take(
+    `(?:no|without) meat|meatless|meat free|bina (?:meat|maans|gosht)(?: ke)?|(?:meat|maans|gosht) ${DONT}`,
+    () => setDiet('eggetarian'),
+  );
+  // In India an egg isn't vegetarian either, so someone who avoids "non-veg" avoids both.
+  s.take(
+    `(?:no|without|avoid|bina) non ?veg(?:etarian)?(?: food)?(?: ke)?|non ?veg(?:etarian)? ${DONT}|` +
+      '(?:cant|cannot|can not|dont|do not|doesnt|does not|never|wont) (?:have|eat|take|want) (?:any )?non ?veg(?:etarian)?',
+    () => setDiet('veg'),
+  );
   s.take('(?:pure |strictly |strict )?vegan', () => {
     setDiet('veg');
     allergens.push('dairy', 'egg');
@@ -293,7 +347,7 @@ export function parseRequest(message: string): ParsedRequest {
   s.take('(?<!not (?:an? )?)eggetarian', () => setDiet('eggetarian'));
   s.take('(?<!not (?:an? )?)(?:pure |strictly |strict )?jain', () => setDiet('jain'));
   s.take(
-    '(?<!not (?:an? )?)(?:(?:pure |strictly |strict )?vegetarian|(?:pure|strictly|strict) veg|shakahari)',
+    '(?<!not (?:an? )?)(?:(?:pure |strictly |strict )?vegetarian|(?:pure|strictly|strict|only|sirf|bas) veg|veg only|(?:shudh )?shakahari)',
     () => setDiet('veg'),
   );
 
@@ -302,36 +356,53 @@ export function parseRequest(message: string): ParsedRequest {
     if (min !== null) out.spiceMin = min;
     if (max !== null) out.spiceMax = max;
   };
-  s.take('less (?:spicy|spice)|milder', () => {
-    out.spiceRelative = 'less';
-  });
-  s.take('more spicy|spicier|more spice|thoda aur spicy', () => {
-    out.spiceRelative = 'more';
-  });
   s.take(
-    '(?:not|no|non|without)(?: too| very| so| any)? (?:spicy|spice)|mild|kam (?:spicy|mirch)|bina mirch(?: ke)?',
+    'less (?:spicy|spice)|milder|(?:thoda|aur|ise|thoda aur) kam (?:spicy|mirch)(?: wala)?|spicy (?:thoda )?kam',
+    () => {
+      out.spiceRelative = 'less';
+    },
+  );
+  s.take(
+    'more spicy|spicier|more spice|(?:thoda |ise )?(?:aur|zyada) spicy(?= wala)|thoda aur spicy',
+    () => {
+      out.spiceRelative = 'more';
+    },
+  );
+  s.take(
+    '(?:not|no|non|without)(?: too| very| so| any)? (?:spicy|spice)|mild|kam (?:spicy|mirch)|' +
+      `mirch (?:bahut |thoda )?kam|bina mirch(?: ke)?|(?:zyada |bahut |itna )?(?:spicy|mirch) ${DONT}`,
     spice(null, 1),
   );
-  s.take('(?:very|extra|super|really|bahut) spicy', spice(4, null));
+  s.take('(?:a (?:little|bit|little bit)|slightly|medium|thoda(?: sa)?|halka) spicy', () => {
+    out.spiceMin = 2;
+    out.spiceMax = 3;
+  });
+  s.take('(?:very|extra|super|really|bahut|zyada|ek dum|khoob) (?:spicy|mirch)', spice(4, null));
   s.take('spicy', spice(3, null));
 
   // --- Commands about existing orders ---
   s.take(
     'track(?: my| the)?(?: order)?|where is my (?:order|food)|wheres my (?:order|food)|order status|' +
-      '(?:mera |my )?order kahan (?:hai|pahuncha)',
+      '(?:mera |my )?(?:order|khana) kahan(?: tak)?(?: hai| pahuncha| pahucha| aaya)*|order ka status',
     () => {
       out.command = 'track';
     },
   );
   s.take(
-    'cancel (?:(?:my|the|this|that) )?(?:last )?order|(?:order )?cancel kar(?:o| do| dijiye)',
+    'cancel (?:(?:my|the|this|that) )?(?:last )?order|' +
+      '(?:mera |yeh )?(?:order )?cancel (?:karo|kar (?:do|dijiye|dena)|karna hai|karwana hai)(?: order)?',
     () => {
       out.command = 'cancel_order';
     },
   );
-  s.take('(?:my |the )?usual|same (?:as|like) last time|same again|wahi wala', () => {
-    out.command = 'usual';
-  });
+  s.take(
+    '(?:my |the )?usual|same (?:as|like) last time|same again|' +
+      '(?:wahi |wahi wala |wahi jo )?(?:jo )?(?:pichli|last) baar(?: wala| wali| jaisa| jo)?(?: (?:mangwaya|order kiya)(?: tha)?)?|' +
+      'wahi (?:wala|phir se|firse|fir se)|(?:phir|fir) se wahi|(?:roz|hamesha) (?:wala|jaisa)',
+    () => {
+      out.command = 'usual';
+    },
+  );
 
   // --- Cart edits ---
   s.take(
@@ -343,7 +414,7 @@ export function parseRequest(message: string): ParsedRequest {
   s.take(`(${COUNT}) of (?:them|those|these|it)`, ([n]) => {
     out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
   });
-  s.take(`(${HINGLISH_COUNT}) (?:kar do|kardo|kar dena)`, ([n]) => {
+  s.take(`(${HINGLISH_COUNT})(?: plates?)? kar (?:do|dena|dijiye)`, ([n]) => {
     out.edits.push({ op: 'set_quantity', quantity: toCount(String(n)) });
   });
   s.take(`(?:add )?(?:(${COUNT}) more|another|ek aur) (${FOOD_RUN})`, ([n, target]) => {
@@ -358,10 +429,20 @@ export function parseRequest(message: string): ParsedRequest {
       out.edits.push({ op: 'swap', target: String(target) });
     },
   );
+  // "Paneer ki jagah chicken": swap the first for the second, which stays in the text as a wish.
   s.take(
-    `(?:remove|drop|delete|take out) ${TARGET}|${TARGET} (?:hata do|hatao|nikal do)`,
-    ([a, b]) => {
-      out.edits.push({ op: 'remove', target: String(a ?? b) });
+    `${TARGET_HI} (?:ki jagah|ke badle|ke bajaye|hata (?:ke|kar)|badal (?:do|kar|ke)|change (?:kar do|karo))`,
+    ([target]) => {
+      out.edits.push({ op: 'swap', target: plainTarget(target) });
+    },
+  );
+  s.take(`(?:remove|drop|delete|take out) ${TARGET}`, ([target]) => {
+    out.edits.push({ op: 'remove', target: String(target) });
+  });
+  s.take(
+    `${TARGET_HI} (?:hata (?:do|dijiye|dena)|hatao|nikal (?:do|dijiye)|nikalo|rehne do)`,
+    ([target]) => {
+      out.edits.push({ op: 'remove', target: plainTarget(target) });
     },
   );
   s.take(`(?:add|also) (?:(${COUNT}|an?|some) )?(${FOOD_RUN})`, ([n, target]) => {
@@ -372,9 +453,10 @@ export function parseRequest(message: string): ParsedRequest {
 
   // --- Choosing between options we offered ---
   s.take(
-    `(?:the )?(${Object.keys(ORDINALS).join('|')}) (?:one|option)|(?:option|number) (\\d)`,
+    `(?:the )?(${Object.keys(ORDINALS).join('|')}) (?:one|option|wala|wali)|` +
+      `(?:option|number) (\\d|one|two|three|four|ek|do|teen|char)`,
     ([o, n]) => {
-      out.optionIndex = o ? (ORDINALS[o] as number) : Number(n);
+      out.optionIndex = o ? (ORDINALS[o] as number) : toCount(String(n));
     },
   );
 
@@ -382,7 +464,9 @@ export function parseRequest(message: string): ParsedRequest {
   s.take(
     'surprise me|(?:what(?:ever)?|anything) (?:they|you|u) (?:recommend|suggest|like)|' +
       '(?:recommend|suggest)(?: me)? (?:something|anything)|(?:your|chefs?) (?:choice|pick)|' +
-      'anything(?: is fine| works| will do)?|whatever|kuch bhi',
+      'anything(?: is fine| works| will do)?|whatever|(?:kuch|koi) bhi(?: (?:chalega|de do|bhej do|mangwa do|khila do))?|' +
+      '(?:apni|tumhari|aapki) (?:pasand|marzi)(?: (?:se|ka|ki))?|(?:tum|aap) hi (?:batao|bata do|choose karo|decide karo)|' +
+      'jo (?:tumhe|aapko|tum|aap) (?:theek|accha|sahi|chaho|chahe|kaho)(?: (?:lage|laga|lagta hai))?',
     () => {
       out.delegation = true;
     },
@@ -402,7 +486,7 @@ export function parseRequest(message: string): ParsedRequest {
       if (name === 'Seafood' && safetyMentioned) return false; // also an allergen
       out.cuisines.push(name);
     });
-  s.take('light|halka|halka phulka', () => {
+  s.take('light|halka phulka|halka(?: sa)?|halki(?: si)?', () => {
     out.tags.push('light');
   });
   s.take('healthy|diet food', () => {
