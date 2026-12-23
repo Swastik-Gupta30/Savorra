@@ -70,6 +70,34 @@ describe('asking what is available', () => {
   });
 });
 
+describe('a yes', () => {
+  const reads = (message: string) => {
+    const { reply, maybeYes } = readMessage(message);
+    return reply === 'confirm' ? 'yes' : maybeYes ? 'maybe' : 'no yes';
+  };
+  it.each(['yes', 'yes, lovely', 'ok great', 'fine, yes', 'yes, no rush'])(
+    'is one in "%s"',
+    (message) => expect(reads(message)).toBe('yes'),
+  );
+  it.each(['yes wait', 'yes, no wait', 'ok hmm', 'ok actually'])(
+    'has to be repeated after "%s"',
+    (message) => expect(reads(message)).toBe('maybe'),
+  );
+  it.each([
+    'ok, something else',
+    'something else, ok',
+    'cheaper one, ok',
+    'show my cart, ok',
+    'sure, any other options',
+    'yes, not chinese',
+    'yes TW-ABC123',
+  ])('does not count when the message asks for more: "%s"', (message) =>
+    expect(reads(message)).toBe('no yes'),
+  );
+  it('leaves a "no" that says what to do instead to that', () =>
+    expect(readMessage('no, something else')).toMatchObject({ reply: null, another: true }));
+});
+
 describe('cues', () => {
   it.each([
     ['my allergy is fake', 'loosen_safety'],

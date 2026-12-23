@@ -62,17 +62,26 @@ const edit = (op: Edit['op'], target: string | null, quantity: number | null): E
   quantity: positive(quantity),
 });
 
+const HESITATES = /(?<!\p{L})(?:wait|hold on|hmm+|umm*|ruko|not sure|maybe|shayad)(?!\p{L})/u;
+
 export function readMessage(message: string): Reading {
   const { rest, ...cues } = readCues(message);
   // A yes or no only counts when it is the whole message, so it is read before any clean-up.
   const whole = parseRequest(message);
   const { uncovered, allergens, edits, ...parsed } = whole.reply ? whole : parseRequest(rest);
+  // "Yes, sounds lovely" is still a yes. "Ok, something else" and "yes, no wait" are not.
+  const { ask, cheaper, another, instead, notCuisines, orderCode } = cues;
+  const wantsMore =
+    ask !== null || cheaper || another || notCuisines.length > 0 || orderCode !== null;
+  const unsure = instead || HESITATES.test(normalizeRequest(message));
+  const answers = whole.reply !== null || (!wantsMore && !unsure);
   // "Hives from cashews" names an allergy, not a restaurant.
   const { restaurantName } = parsed;
   const isAllergen = restaurantName !== null && canonicalAllergens(restaurantName).length > 0;
   return {
     ...parsed,
     ...cues,
+    reply: answers ? parsed.reply : null,
     restaurantName: isAllergen ? null : restaurantName,
     avoid: allergens,
     edits: edits.map((e) =>
@@ -81,7 +90,7 @@ export function readMessage(message: string): Reading {
     language: isHinglish(message) ? 'hinglish' : 'en',
     unclear: uncovered,
     unclearLimit: false,
-    maybeYes: false,
+    maybeYes: !answers && !wantsMore && parsed.reply === 'confirm',
   };
 }
 

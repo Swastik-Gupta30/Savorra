@@ -291,6 +291,18 @@ describe('nothing is ordered without a clear yes', () => {
     expect(await orders()).toEqual([]);
   });
 
+  it.concurrent('does not order when a yes comes with something else', async () => {
+    const { say, orders } = await app.genie(veg);
+    const { preview } = await say('masala dosa');
+    const other = await say('ok, something else');
+    expect(itemsOf(other)).not.toEqual(['1 Masala Dosa (Large)']);
+    expect(preview?.confirmation_id).not.toBe(other.preview?.confirmation_id);
+    const again = await say('yes, no wait');
+    expect(again.text).toMatch(/say yes/i);
+    expect(await orders()).toEqual([]);
+    expect((await say('yes')).order).toBeDefined();
+  });
+
   it.concurrent('asks twice above ₹2,000, and "yes yes" is still one yes', async () => {
     const { say, orders } = await app.genie({ city: 'Hyderabad' });
     const { preview } = await say('12 mutton biryanis');

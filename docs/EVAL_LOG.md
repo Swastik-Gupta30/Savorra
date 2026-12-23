@@ -2,6 +2,14 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-23 · "Ok, something else" placed the order
+
+- **Symptom:** while teaching Genie more Hinglish, a list of sentences that must never count as a yes was run against the parser. "Kitna hua, bhej do" ("how much is it, send it") counted. So did sentences that had nothing to do with the new words: with an order card on the table, "ok, something else", "cheaper one, ok" and "yes, no wait" all placed the order.
+- **Cause:** a yes only counts when it is the whole message, and the parser checks that. But Genie first takes out the phrases it explains itself, such as "something else" or "wait", and then parses what is left. What was left was "ok". The rest of the message was understood, and then ignored.
+- **Change:** a yes left over after that only counts if the message asked for nothing else. Otherwise Genie does what was asked. A yes with a "wait", "hmm" or "actually" in it has to be repeated: only a clear yes places an order.
+- **Why the evals missed it:** they had "yes but make it two", which was always handled, because "make it two" is the parser's own phrase. None had a yes next to one of Genie's.
+- **Result:** 16 wordings are tests, and one is a conversation that ends with exactly one order. Nobody was charged: there are no real payments.
+
 ## 2026-12-23 · "Any nut free options?" forgot the nuts
 
 - **Symptom:** while checking the redesigned web app with the real models, "any south indian place open now?" listed gulab jamun. Trying more wordings showed something worse: "any nut free options" and "any jain options" dropped the allergy and the diet, and Genie never said so.
