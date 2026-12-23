@@ -33,7 +33,7 @@ export interface Reading
 }
 
 const MENTIONS_ALLERGY =
-  /allerg|intoleran|(?:cant|cannot|can not|dont|do not|shouldnt|must not|never) (?:have|eat|take|tolerate)/i;
+  /allerg|intoleran|(?:cant|cannot|can not|dont|do not|doesnt|does not|shouldnt|must not|never) (?:have|eat|take|do|handle|tolerate)/i;
 
 /** "Cashews give me hives", "milk doesn't suit him": an allergy, without the word. */
 const REACTS =

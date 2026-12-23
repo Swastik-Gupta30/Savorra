@@ -231,11 +231,17 @@ export async function nothingFits(t: Turn, found: Found): Promise<Outcome> {
       )
     : near && others.length > 0
       ? ''
-      : say(
-          t,
-          `No open place that delivers to you in ${city} has ${food}${limitsText(ledger)}.`,
-          `${city} mein abhi koi bhi khula restaurant ${food} deliver nahi karta${limitsText(ledger)}.`,
-        );
+      : ledger.restaurant
+        ? say(
+            t,
+            `I couldn't find ${food} at that restaurant${limitsText(ledger)}.`,
+            `Us restaurant mein ${food} nahi mila${limitsText(ledger)}.`,
+          )
+        : say(
+            t,
+            `No open place that delivers to you in ${city} has ${food}${limitsText(ledger)}.`,
+            `${city} mein abhi koi bhi khula restaurant ${food} deliver nahi karta${limitsText(ledger)}.`,
+          );
   const why = [gap, near?.text].filter(Boolean).join(' ');
   const offer =
     options.length > 0

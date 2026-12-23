@@ -101,11 +101,14 @@ export const card = (preview: PreviewOut, secondYes = false): ChatData['preview'
   second_yes: secondYes,
 });
 
-/** A refusal nothing else explains better. The server's messages are written for people. */
+/** A refusal nothing else explains better. The server's messages are written for assistants. */
 export const refused = ({ message }: Refusal, question: Question | null = null): Outcome => ({
   decision: 'refuse',
   reason: 'The shop refused this',
-  say: message,
+  say: message
+    .replaceAll('this user', 'you')
+    .replace('The user has', 'You have')
+    .replaceAll(/ \((?:profile|request)\)/g, ''),
   question,
 });
 

@@ -150,6 +150,32 @@ describe('changing an order in the chat', () => {
     expect(next.preview?.items).toHaveLength(1);
   });
 
+  it.concurrent.each([
+    ['add a masala dosa from Dosa Junction 7, and no gluten', 'refuse'],
+    ['I want masala dosa, no gluten', 'act'],
+    ["ok but my flatmate can't do gluten, is that one alright?", 'clarify'],
+    ['what is open? I am allergic to milk', 'refuse'],
+  ])(
+    'clears an unsafe dish from the cart, whatever else is said: %s',
+    async (message, decision) => {
+      const { say, cart } = await app.genie(veg);
+      await say('gulab jamun from Dosa Junction 7');
+      const reply = await say(message);
+      expect(reply.policy.decision).toBe(decision);
+      expect(reply.text).toMatch(
+        /Gulab Jamun \(Regular\) contains .*, so I took it out of your cart/,
+      );
+      const { items } = await cart();
+      expect(items.map((i: { name: string }) => i.name)).not.toContain('Gulab Jamun (Regular)');
+    },
+  );
+
+  it.concurrent('says that one restaurant lacks a dish, not that all of them do', async () => {
+    const { say } = await app.genie(veg);
+    const reply = await say('masala dosa from Dosa Junction 7');
+    expect(reply.text).toContain("I couldn't find masala dosa at that restaurant");
+  });
+
   it.concurrent(
     'counts "three gulab jamuns" as three, whatever Genie suggested before',
     async () => {

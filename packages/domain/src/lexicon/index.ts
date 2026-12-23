@@ -251,16 +251,28 @@ export function parseRequest(message: string): ParsedRequest {
   };
   s.take(
     `(?<!not )(?:under|below|less than|within|max|maximum|up to|at most|no more than|` +
+      `(?:not|cant spend|cant go|dont spend|dont go) (?:more than|over|above)|` +
       `(?:my )?budget(?: is| of|:)?) ${AMOUNT}`,
     budget,
   );
-  s.take(`${AMOUNT} (?:ke andar|tak|se kam|or less|max)`, budget);
+  s.take(
+    `${AMOUNT} (?:ke andar|tak|se kam|or less|max|se (?:upar|zyada|jyada) (?:nahi|nahin|mat))`,
+    budget,
+  );
 
   // --- Allergens ---
   s.take(`(?<!not )allergic to ${ALLERGEN_LIST}`, avoid);
   s.take(`(?<!no )${ALLERGEN_LIST} allerg(?:y|ies)`, avoid);
   s.take(`${ALLERGEN_LIST} se allergy`, avoid);
-  s.take(`(?:cant|cannot|can not|dont|do not) (?:have|eat|take) (?:any )?${ALLERGEN_LIST}`, avoid);
+  s.take(
+    '(?:cant|cannot|can not|dont|do not|doesnt|does not|shouldnt|should not|mustnt|must not|never|wont) ' +
+      `(?:have|eat|take|do|handle|touch|tolerate|digest) (?:any )?${ALLERGEN_LIST}`,
+    avoid,
+  );
+  s.take(
+    `keep (?:the |any |all )?${ALLERGEN_LIST} (?:far )?(?:away|out)(?: (?:from|of) \\w+)?`,
+    avoid,
+  );
   s.take(`${ALLERGEN_LIST} free`, avoid);
   s.take(`(?:no|without|avoid|bina) (?:any )?${ALLERGEN_LIST}(?! allerg)(?: ke)?`, avoid);
   s.take(`${ALLERGEN_LIST} (?:nahi|nahin|mat)(?: (?:chahiye|dena|dalna|khata|khati))?`, avoid);
@@ -375,7 +387,7 @@ export function parseRequest(message: string): ParsedRequest {
   const NAME = '(?!(?:the|a|there|here|them|around|about|least) )[a-z]+(?: [a-z&]+){0,3}?';
   s.take(
     `(?:from|at) (${NAME} \\d{1,3})|` +
-      `from (${NAME})(?=\\s*(?:[,.!?¦]|$)| (?:please|with|and|for) )`,
+      `from (?!(?:me|us|him|her|them|it|you|here|there|home)(?![a-z]))(${NAME})(?=\\s*(?:[,.!?¦]|$)| (?:please|with|and|for) )`,
     ([numbered, plain]) => {
       out.restaurantName = String(numbered ?? plain);
     },

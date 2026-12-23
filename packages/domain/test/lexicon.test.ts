@@ -60,7 +60,12 @@ describe('budget', () => {
     ['300 rupaye tak', 300],
     ['₹250 se kam', 250],
     ['under 500, max 400', 400],
+    ["can't spend more than 300", 300],
+    ['200 se upar nahi', 200],
   ])('%s', (message, maxTotalInr) => understands(message, { maxTotalInr }));
+
+  it('never takes "from me" for a restaurant', () =>
+    understands('pani puri from me', dish('pani puri')));
 });
 
 describe('time', () => {
@@ -93,6 +98,10 @@ describe('allergens', () => {
     ['bina doodh ke', ['dairy']],
     ['anda nahi chahiye', ['egg']],
     ['no tree nuts', ['tree_nut']],
+    ['moongfali se allergy hai', ['peanut']],
+    ["I can't do gluten", ['gluten']],
+    ["he doesn't eat eggs", ['egg']],
+    ['keep prawns and crab away from me', ['shellfish']],
   ])('%s', (message, allergens) => understands(message, { allergens }));
 
   it('separates an allergen from the dish that follows', () => {

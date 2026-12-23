@@ -16,6 +16,7 @@ import {
   raiseBudget,
   showOrder,
   swapLast,
+  tidyCart,
   usual,
 } from './basket';
 import { delegate } from './delegate';
@@ -118,8 +119,9 @@ export function createGenie(
         // mentioned in one still counts.
         const next = updateLedger(state, reading);
         // The order card doesn't know about a new allergy or diet, so it can't be confirmed any more.
-        if (next.diet !== state.ledger.diet || next.avoid.length !== state.ledger.avoid.length)
-          state.preview = null;
+        const stricter =
+          next.diet !== state.ledger.diet || next.avoid.length !== state.ledger.avoid.length;
+        if (stricter) state.preview = null;
         state.ledger =
           reading.ask === 'question' || reading.unclearLimit
             ? { ...state.ledger, diet: next.diet, avoid: next.avoid }
@@ -128,6 +130,10 @@ export function createGenie(
 
         const plan = action ? cardPlan(action) : decide(reading, state, state.ledger);
         noteRequests(t, plan);
+        // Swapping looks at the dish to replace, and "limits" is about the cart itself.
+        const swaps = plan.step === 'swap' || reading.edits.some((e) => e.op === 'swap');
+        const tidied =
+          stricter && state.turn > 0 && plan.step !== 'limits' && !swaps ? await tidyCart(t) : null;
         const promised = [...t.notes];
         // A second yes counts only right after Genie asked for it.
         if (state.preview && plan.step !== 'place') state.preview.askedTwice = false;
@@ -142,6 +148,7 @@ export function createGenie(
         // A refusal has its own words, but an allergy note or a "no" to a request still belongs in it.
         if ((outcome.decision ?? plan.decision) === 'refuse')
           words = [...promised.filter((note) => !outcome.say.includes(note)), words].join(' ');
+        if (tidied) words = `${tidied} ${words}`;
 
         const { options = [], question = state.question, preview, order } = outcome;
         reply.data('policy', {

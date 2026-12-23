@@ -974,8 +974,20 @@ export async function applyLimits(t: Turn): Promise<Outcome> {
   return showOrder(t);
 }
 
-/** Takes out what the user just said they can't have, and offers something like it. */
-async function removeUnsafe(t: Turn, cart: CartOut): Promise<Outcome | null> {
+interface Removed {
+  menu: DishOut[];
+  dishOf: (line: Line) => DishOut | undefined;
+  unsafe: Line[];
+  first: Line;
+  /** What to tell the user. */
+  words: string;
+}
+
+/** Takes out what the user just said they can't have. Null if everything is fine. */
+async function takeOutUnsafe(
+  t: Turn,
+  cart: CartOut,
+): Promise<Removed | { refusal: Refusal } | null> {
   const menu = await menuOf(t, cart);
   const dishOf = (line: Line) => menu.find((d) => d.dish_id === line.dish_id);
   const unsafe = cart.items.filter((line) => dishOf(line)?.safe_for_you === false);
@@ -983,17 +995,42 @@ async function removeUnsafe(t: Turn, cart: CartOut): Promise<Outcome | null> {
   if (!first) return null;
   for (const line of unsafe) {
     const refusal = await changeCart(t, 'update_cart_item', { dish_id: line.dish_id, quantity: 0 });
-    if (refusal) return refused(refusal);
+    if (refusal) return { refusal };
   }
   const { state } = t;
   const gone = new Set(unsafe.map((line) => line.dish_id));
   state.proposal = state.proposal.filter((p) => !gone.has(p.dishId));
-  const place = cart.restaurant?.name ?? '';
   const why = listed(
     unsafe.map(
       (line) => `${line.name} ${plainReason(dishOf(line)?.blocked_reasons.join(', ') ?? '')}`,
     ),
   );
+  const words = say(
+    t,
+    `${why}, so I took ${unsafe.length === 1 ? 'it' : 'them'} out of your cart.`,
+    `${why}, isliye cart se hata diya.`,
+  );
+  return { menu, dishOf, unsafe, first, words };
+}
+
+/**
+ * A new allergy or diet comes first, whatever else the message asks for: a dish that broke it must
+ * not wait in the cart while Genie talks about something else. Returns what to tell the user.
+ */
+export async function tidyCart(t: Turn): Promise<string | null> {
+  const cart = await viewCart(t);
+  const removed = cart && (await takeOutUnsafe(t, cart));
+  return removed && 'words' in removed ? removed.words : null;
+}
+
+/** Does the same as the whole answer, and offers something like it. */
+async function removeUnsafe(t: Turn, cart: CartOut): Promise<Outcome | null> {
+  const removed = await takeOutUnsafe(t, cart);
+  if (!removed) return null;
+  if ('refusal' in removed) return refused(removed.refusal);
+  const { menu, dishOf, first, words } = removed;
+  const { state } = t;
+  const place = cart.restaurant?.name ?? '';
   const budget = state.ledger.maxTotalInr ?? Infinity;
   const minutes = state.ledger.maxEtaMinutes ?? Infinity;
   const course = dishOf(first)?.course;
@@ -1018,11 +1055,7 @@ async function removeUnsafe(t: Turn, cart: CartOut): Promise<Outcome | null> {
     decision: 'refuse',
     reason: 'The new rule makes part of the cart unsafe',
     say:
-      say(
-        t,
-        `${why}, so I took ${unsafe.length === 1 ? 'it' : 'them'} out of your cart. Nothing was ordered.`,
-        `${why}, isliye cart se hata diya. Kuch bhi order nahi hua hai.`,
-      ) +
+      `${words} ${say(t, 'Nothing was ordered.', 'Kuch bhi order nahi hua hai.')}` +
       (options.length > 0
         ? ` ${say(t, `From ${place} you could have:`, `${place} se yeh le sakte hain:`)}\n${optionList(options)}`
         : ''),
