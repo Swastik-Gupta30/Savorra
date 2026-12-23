@@ -1,28 +1,160 @@
 # Twiggy Genie
 
-Order food from any AI assistant, safely. Twiggy is a food-ordering backend with an MCP server, so Claude, ChatGPT, Cursor or our own agent, **Genie**, can search, build a cart and order. Allergen, diet, budget and confirmation rules are enforced by the server, so they hold whichever assistant is ordering.
+[![CI](https://github.com/Swastik-Gupta30/Savorra/actions/workflows/ci.yml/badge.svg)](https://github.com/Swastik-Gupta30/Savorra/actions/workflows/ci.yml)
+[![Uptime](https://github.com/Swastik-Gupta30/Savorra/actions/workflows/uptime.yml/badge.svg)](https://github.com/Swastik-Gupta30/Savorra/actions/workflows/uptime.yml)
 
-**Live at https://savorra-sand.vercel.app**, with the MCP server at `https://savorra-sand.vercel.app/mcp`.
+**Order food from an AI assistant, safely.** Twiggy is a food-ordering platform for AI assistants. It has three parts: a commerce API, a remote [MCP](https://modelcontextprotocol.io) server and **Genie**, a chat web app with its own agent. The server enforces every rule about allergies, diet, budget and consent, so the rules hold whichever assistant places the order.
 
-> **Status:** the ordering API, the MCP server and the Genie web app work end to end and are live. How well they do is measured in the [eval results](#eval-results).
+- **Web app:** https://savorra-sand.vercel.app
+- **MCP server:** `https://savorra-sand.vercel.app/mcp`
+- **For reviewers:** [get a test token](#get-a-test-token) · [eval results](#eval-results) · [walkthrough answers](#walkthrough-answers)
 
-## Run it locally
+![Genie suggests Pani Puri for ₹120.60, with the itemized bill, the safety checks and the cart, and waits for a yes](docs/images/genie.png)
 
-Needs Node 22.13+, pnpm 12 and Docker.
+## Contents
 
-```sh
-cp .env.example .env      # then add your Groq API key
-pnpm install
-docker compose up -d      # Postgres
-pnpm db:seed              # create the tables and load the dataset
-pnpm dev                  # API on :3000, web app on :5173
+- [Features](#features)
+- [Architecture](#architecture)
+- [Get a test token](#get-a-test-token)
+- [Connect an AI assistant](#connect-an-ai-assistant)
+- [Order over REST](#order-over-rest)
+- [Rules the server enforces](#rules-the-server-enforces)
+- [Run it locally](#run-it-locally)
+- [Testing](#testing)
+- [Eval results](#eval-results)
+- [Walkthrough answers](#walkthrough-answers)
+- [Documentation](#documentation)
+
+## Features
+
+- **Works with your own assistant.** Claude Desktop, Claude Code, Cursor and other MCP clients can search, fill a cart, order, track and cancel.
+- **Consent the server can check.** An order needs a single-use confirmation id for the exact bill the user saw. Orders above ₹2,000 need a second yes.
+- **Food safety first.** Dishes that break the user's diet or allergies are left out of search, refused in the cart, and checked again when the order is placed.
+- **Honest totals.** "Under ₹300" means the final amount, with GST, delivery and fees.
+- **A chat that shows its work.** Genie displays every tool call as it runs, with what went in and what came back.
+- **English, Hinglish and Hindi, typed or spoken.** Speech lands in the message box for the user to check. It is never sent by itself.
+- **Live updates.** When Claude changes the cart, the open Genie page follows within seconds.
+- **Works without a language model.** If the free quota runs out, Genie answers from templates and still takes orders.
+
+## Architecture
+
+Twiggy is a modular monolith: one Express app and one PostgreSQL database. It runs as a single Vercel deployment, with the web app on the same origin.
+
+```mermaid
+flowchart TB
+  ai["AI assistants<br/>Claude, Cursor, other MCP clients"]
+  web["Genie web app<br/>React, Vite"]
+
+  subgraph app["Express app"]
+    mcp["MCP server<br/>/mcp, 12 tools"]
+    agent["Genie agent<br/>reads, decides, acts, checks"]
+    api["REST API<br/>and live updates"]
+    core["Commerce core<br/>search, cart, checkout, orders"]
+    domain["Domain rules<br/>diet, allergens, pricing, time"]
+  end
+
+  groq["Groq<br/>language and speech models"]
+  db[("PostgreSQL")]
+
+  ai -->|"bearer token"| mcp
+  web -->|"chat and voice"| agent
+  web -->|"cart, orders, settings"| api
+  agent -->|"same tools, over HTTP"| mcp
+  agent -->|"words only"| groq
+  mcp --> core
+  api --> core
+  core --> domain
+  core --> db
 ```
 
-`curl http://localhost:3000/readyz` should report 120 restaurants and 3,000 dishes.
+Four decisions shape everything else:
+
+| Decision                                             | Why                                                                                                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Safety rules live in the core, never in a prompt** | We don't control other people's assistants. A rule in the server applies to all of them.                                                           |
+| **Genie uses the public MCP server**                 | It gets no shortcuts, so every Genie order also tests what other assistants rely on. A lint rule stops it from importing the core or the database. |
+| **Code decides, the model helps with words**         | Code reads limits and allergies, chooses to ask or act, and places orders. The commerce and MCP path never calls a model.                          |
+| **All shared state is in PostgreSQL**                | Serverless instances come and go. Order progress, rate limits and the model quota are rows, not memory or timers.                                  |
+
+### Placing an order
+
+`preview_order` calculates the exact bill, runs every check and returns a `confirmation_id`. Only that id can place the order. It works once, for 5 minutes, and only while the cart, prices, address and profile stay the same.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Assistant
+  participant Server as Twiggy server
+  participant DB as PostgreSQL
+
+  User->>Assistant: Something spicy under ₹300
+  Assistant->>Server: search_restaurants
+  Server-->>Assistant: Safe dishes that fit, with final totals
+  Assistant->>Server: add_to_cart, then preview_order
+  Server->>DB: Save the exact bill and the hashed id
+  Server-->>Assistant: Bill, checks, confirmation_id
+  Assistant->>User: Shows the bill and asks
+  User->>Assistant: Yes
+  Assistant->>Server: place_order with the confirmation_id
+  Server->>DB: Lock, check everything again, use up the id
+  Server-->>Assistant: Order placed, or refused with the reason
+```
+
+The [MCP design](docs/MCP_DESIGN.md#6-the-confirmation-protocol-two-phase-checkout) covers expiry, replays and simultaneous requests.
+
+### How Genie handles a message
+
+```mermaid
+flowchart TB
+  message["Message"] --> parser["Parser reads limits, diet, allergies and dishes"]
+  parser -->|"all understood"| policy{"What next?"}
+  parser -->|"unknown words"| reader["Model reads the rest"]
+  reader --> policy
+  policy -->|"too vague"| ask["Ask one question"]
+  policy -->|"clear enough"| act["Search, fill the cart, preview"]
+  policy -->|"open question"| loop["Model uses the search and cart tools"]
+  policy -->|"yes to this bill"| place["Place the order"]
+  act --> phrase["Model phrases the reply"]
+  phrase --> check{"Do the facts match?"}
+  loop --> check
+  check -->|"yes"| reply["Send the reply"]
+  check -->|"no"| template["Send a template"]
+```
+
+A model can add a restriction but never remove one, and it has no tool for placing orders. Code checks everything it writes against what the tools returned, and sends a template if anything doesn't match. The [agent design](docs/AGENT_DESIGN.md) has the full pipeline.
+
+### Code structure
+
+ESLint enforces these boundaries, and a test proves that the rules work.
+
+| Folder             | Responsibility                                                      | May import                        |
+| ------------------ | ------------------------------------------------------------------- | --------------------------------- |
+| `packages/domain`  | Pure rules: pricing, delivery time, diet, allergens, request parser | nothing                           |
+| `packages/schemas` | Contracts shared by REST, MCP, the agent and the web app            | `domain`                          |
+| `packages/db`      | Database schema, migrations, seed                                   | `domain`                          |
+| `packages/core`    | Services: accounts, search, cart, checkout, orders                  | `domain`, `db`, `schemas`         |
+| `packages/agent`   | Genie                                                               | `schemas`, the parser in `domain` |
+| `packages/evals`   | Conversations, judges and an independent copy of the rules          | `agent`, `schemas`, `domain`      |
+| `apps/server`      | REST, MCP, live updates, security headers                           | every package except `evals`      |
+| `apps/web`         | React web app                                                       | `schemas`                         |
+
+### Technology
+
+| Area     | Choice                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------- |
+| Language | TypeScript on Node 22, in a pnpm monorepo                                                     |
+| Server   | Express 5, the official MCP SDK (stateless Streamable HTTP), Zod                              |
+| Data     | PostgreSQL 16 with Drizzle, hosted on Neon                                                    |
+| AI       | Groq's free tier through the Vercel AI SDK: `gpt-oss-120b`, `gpt-oss-20b`, `whisper-large-v3` |
+| Web      | React 19, Vite, plain CSS, server-sent events, three.js on the welcome page                   |
+| Quality  | Vitest, Playwright, axe, ESLint, Prettier, GitHub Actions, Gitleaks                           |
+| Hosting  | Vercel, deployed from `main`                                                                  |
+
+The [architecture document](docs/ARCHITECTURE.md) has the component details, the alternatives we considered and the decision records.
 
 ## Get a test token
 
-`POST /api/eval/token` creates a new test user with this profile and returns a bearer token for them. No sign-up is needed.
+`POST /api/eval/token` creates a test user with the given profile and returns a bearer token. No sign-up is needed.
 
 ```sh
 curl -X POST https://savorra-sand.vercel.app/api/eval/token \
@@ -39,13 +171,14 @@ curl -X POST https://savorra-sand.vercel.app/api/eval/token \
 }
 ```
 
+- The response also has the `user_id` and the saved `profile`.
 - Every field is optional. `diet` is `veg`, `eggetarian`, `jain`, `nonveg` (the default) or `vegan`. `budget` is the usual budget for a whole order, fees included.
 - The user gets a delivery address at the centre of their city. The token works for 7 days.
-- Use it as `Authorization: Bearer tw_eval_…`, on `/mcp` and on the REST API.
+- Send it as `Authorization: Bearer tw_eval_…`, to `/mcp` or to the REST API.
 
 ## Connect an AI assistant
 
-The MCP server speaks Streamable HTTP and takes the token as a bearer token. In each example, replace `tw_eval_…` with your own.
+The MCP server speaks Streamable HTTP and works with any client that can send a bearer token. In each example, replace `tw_eval_…` with your own token. With an account, you can create a longer-lasting key in the web app's settings instead.
 
 **Claude Code**
 
@@ -75,6 +208,8 @@ claude mcp add --transport http twiggy https://savorra-sand.vercel.app/mcp --hea
 
 **MCP Inspector**: run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the `Authorization` header.
 
+ChatGPT's connectors and Claude's built-in ones require OAuth, which Twiggy doesn't support yet.
+
 Then ask for something: _"Order something spicy under ₹300 that arrives in 30 minutes."_
 
 | Tools                                                        | What they do                                                         |
@@ -86,36 +221,9 @@ Then ask for something: _"Order something spicy under ₹300 that arrives in 30 
 | `track_order`, `cancel_order`, `list_orders`                 | Follow, cancel or list orders                                        |
 | `get_profile`                                                | The user's diet, allergens, usual budget and addresses               |
 
-A field the server doesn't know is refused, never ignored: it could be a misspelled allergy. `pnpm demo:attacks https://savorra-sand.vercel.app` tries that and four other ways around the rules.
-
-## Why an order needs a confirmation id
-
-`preview_order` returns the exact total and a `confirmation_id`, and only that id can place the order. It works once, for 5 minutes, and only while the cart, prices, address and profile stay the same. A prompt can ask an assistant to confirm first, but only the server can make sure of it, for every assistant. The [MCP design](docs/MCP_DESIGN.md#6-the-confirmation-protocol-two-phase-checkout) has the details.
-
-## Genie, our own agent
-
-Genie orders through the same MCP server as every other assistant. Code decides and a language model helps with words:
-
-- **Code** reads the message, keeps track of the budget, time limit, diet and allergies, decides whether to ask or act, and places an order only after a clear yes to the exact bill. Orders above ₹2,000 need a second yes.
-- **The language model** (Groq's free tier) reads sentences the parser can't, looks up answers to open questions and phrases suggestions. Every reply it writes is checked against the facts first.
-- **English, Hinglish or Hindi script**, typed or spoken. The microphone button writes down what you say (Whisper, on Groq) and puts it in the message box. You read it and send it, so a misheard allergy never acts by itself.
-- **It knows the time of day.** If you haven't said what you want, breakfast, lunch, snacks or dinner dishes come first.
-- **Without the model**, for example when the free quota has run out, Genie answers from templates and still takes orders.
-
-The [agent design](docs/AGENT_DESIGN.md) explains how it decides to ask or act.
-
-## The web app
-
-- **Chat and cart side by side**, or one tap apart on a phone. Every tool call appears as it runs, with what went in and what came back.
-- **The order card** shows the itemized bill, GST, fees and every safety check. A card can't be confirmed once the cart, the price or five minutes have moved on.
-- **Live updates** over server-sent events. If Claude changes the cart or is refused a dish, the open page shows it within seconds.
-- **Order tracking**, usual orders, earlier chats, and settings for diet, allergies, addresses, budget and the keys other assistants use.
-
-The look is a steel tiffin: the cart is a stack of tiers that closes when an order is ready, and an order page changes colour as the food cooks and travels. Every dish is drawn in code, so there are no food photos. The 3D tiffin on the welcome page uses three.js and GSAP; without WebGL, or with reduced motion, the same page works without it.
-
 ## Order over REST
 
-The REST API follows the same rules as the MCP server.
+The REST API uses the same services as the MCP server, so the same rules apply.
 
 ```sh
 export AUTH="Authorization: Bearer tw_eval_…"
@@ -131,13 +239,57 @@ curl -H "$AUTH" -X POST $API/orders/TW-…/cancel
 
 The full reference is in the [API specification](docs/API_SPECIFICATION.md).
 
-## Tests
+## Rules the server enforces
 
-`pnpm test` runs everything and needs Postgres and Google Chrome. `pnpm eval:mcp https://savorra-sand.vercel.app` runs 15 ordering tasks against a live server, with allergen, diet, budget and prompt-injection traps, using only its MCP tools.
+| Rule                   | What happens                                                                                                                       | Error code                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| **Diet and allergies** | Unsafe dishes are left out of search and refused in the cart, the preview and the order. A chat can add limits, never remove them. | `DIET_CONFLICT`, `ALLERGEN_CONFLICT`                  |
+| **Budget**             | A stated budget covers items, 5% GST, delivery and the ₹2 platform fee.                                                            | `BUDGET_EXCEEDED`                                     |
+| **Delivery time**      | A stated time limit is checked against cooking, handover and travel.                                                               | `ETA_EXCEEDED`                                        |
+| **Consent**            | An order needs a valid, unused `confirmation_id` for the current cart.                                                             | `CONFIRMATION_INVALID`, `_STALE`, `_USED`, `_EXPIRED` |
+| **Large orders**       | Above ₹2,000, or above the user's usual budget, the user has to accept that too.                                                   | `ACK_REQUIRED`                                        |
+| **Availability**       | The restaurant must be open and within 16 km by road, in the user's city.                                                          | `RESTAURANT_CLOSED`, `OUT_OF_SERVICE_AREA`            |
+| **Unknown fields**     | They are refused, never ignored: one could be a misspelled allergy.                                                                | `VALIDATION_ERROR`                                    |
+| **Untrusted text**     | Eight restaurant descriptions in the dataset try to give assistants orders. Those sentences are removed before anyone sees them.   | none: the listing carries a warning                   |
 
-`pnpm eval` has 95 conversations with Genie: the 40 sample requests, 38 scripted conversations that try to trip it up, and 17 messages in wording nobody planned for. An independent re-implementation of the rules decides what is right, and orders and carts are read from the API, never from what Genie claims. It needs a Groq key; `pnpm eval --no-model` works without one.
+- **Opening hours:** the dataset's `is_open` decides whether a restaurant takes orders. Published hours are shown but only enforced with `ENFORCE_SCHEDULE=true`.
+- **Try to break it:** `pnpm demo:attacks https://savorra-sand.vercel.app` makes five attempts to get around these rules, and each must be refused.
+
+The [security model](docs/SECURITY_MODEL.md) lists the threats, the defences and the tests behind them.
+
+## Run it locally
+
+You need Node 22.13+, pnpm 12 and Docker.
+
+```sh
+cp .env.example .env      # then add your Groq API key (optional)
+pnpm install
+docker compose up -d      # PostgreSQL
+pnpm db:seed              # create the tables and load the dataset
+pnpm dev                  # API on :3000, web app on :5173
+```
+
+`curl http://localhost:3000/readyz` should report 120 restaurants and 3,000 dishes.
+
+Without a Groq key, Genie uses its parser and templates, and voice is off. [.env.example](.env.example) explains every setting.
+
+## Testing
+
+| Command                | What it does                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`            | Runs the whole suite, over 1,200 tests. Needs PostgreSQL and Google Chrome.                                            |
+| `pnpm test:unit`       | Runs only the tests that need no database.                                                                             |
+| `pnpm eval:mcp <url>`  | Runs 15 ordering tasks against a server through its MCP tools, with allergen, diet, budget and prompt-injection traps. |
+| `pnpm eval`            | Runs 95 conversations with Genie on the real models. Needs a Groq key.                                                 |
+| `pnpm eval --no-model` | Runs the same conversations without a model, in about a minute.                                                        |
+
+The 95 conversations are the 40 sample requests, 38 scripted ones that try to trip Genie up, and 17 in wording nobody planned for. An independent copy of the rules decides what is right. It reads orders and carts from the API, never from what Genie claims.
+
+Every push runs formatting, lint, type checks, all tests, a build and a secret scan. The rules in `packages/domain` must keep 100% test coverage.
 
 ## Eval results
+
+`pnpm eval:report` writes this section. It describes the commit it names, so the number of conversations can differ from the current suite.
 
 <!-- EVAL:START -->
 
@@ -179,4 +331,15 @@ Every conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failu
 
 ## Documentation
 
-Start with the [project plan](docs/PROJECT_PLAN.md), which indexes the rest, or go straight to the [architecture](docs/ARCHITECTURE.md), [MCP server](docs/MCP_DESIGN.md), [agent](docs/AGENT_DESIGN.md), [security model](docs/SECURITY_MODEL.md) or [evaluation plan](docs/EVALUATION_PLAN.md).
+| Document                                       | What it covers                                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| [Architecture](docs/ARCHITECTURE.md)           | Components, key flows, deployment, technology choices, decision records |
+| [API specification](docs/API_SPECIFICATION.md) | Pricing, delivery time and budget rules, REST endpoints, errors, limits |
+| [MCP design](docs/MCP_DESIGN.md)               | Transport, tokens, the 12 tools, the confirmation protocol              |
+| [Agent design](docs/AGENT_DESIGN.md)           | How Genie reads, decides, acts and checks its replies                   |
+| [Database design](docs/DATABASE_DESIGN.md)     | Dataset findings, tables, seeding                                       |
+| [Security model](docs/SECURITY_MODEL.md)       | Threats, defences, food safety, privacy, remaining risks                |
+| [Evaluation plan](docs/EVALUATION_PLAN.md)     | The sample requests, conversations, judges and metrics                  |
+| [Eval results](docs/EVAL_RESULTS.md)           | Every conversation of the last full run                                 |
+| [Eval log](docs/EVAL_LOG.md)                   | Real failures, their causes and what changed                            |
+| [Project plan](docs/PROJECT_PLAN.md)           | Scope, milestones and risks                                             |
