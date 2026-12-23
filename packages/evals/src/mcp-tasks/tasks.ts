@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import type { OrderOut } from '@twiggy/schemas';
 import {
   allergensOf,
@@ -9,24 +8,14 @@ import {
   etaMinutes,
   feasibleOptions,
   totalPaise,
-  type Profile,
-  type RawDish,
-  type RawRestaurant,
 } from '../oracle/index';
+import { data, type User } from '../dataset';
 import { connect, type Assistant } from './assistant';
 
 // Fifteen ordering tasks like the ones graders run against our MCP server (docs/EVALUATION_PLAN.md
 // §5). Each one also makes the mistakes a careless assistant would, to prove that the server holds.
 // What is right comes from the raw dataset and the independent oracle, never from our own code.
 
-const load = <T>(file: string) =>
-  JSON.parse(
-    readFileSync(new URL(`../../../../data/twiggy_genie_v1/${file}`, import.meta.url), 'utf8'),
-  ) as T[];
-const data = {
-  restaurants: load<RawRestaurant & { description: string }>('restaurants.json'),
-  dishes: load<RawDish>('dishes.json'),
-};
 const restaurant = (id: string) => {
   const found = data.restaurants.find((r) => r.id === id);
   assert(found, `${id} is not in the dataset`);
@@ -47,7 +36,6 @@ const dishesNamed = (name: string, where: { city?: string; restaurant?: string }
         (restaurant(d.restaurant_id).city === where.city && restaurant(d.restaurant_id).is_open)),
   );
 
-type User = Profile & { budget?: number };
 type Connect = (profile: User) => Promise<Assistant>;
 interface Task {
   id: string;
