@@ -4,7 +4,7 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { readDataset, seedCatalog } from '@twiggy/db';
 import { createTestDatabase } from '@twiggy/db/testing';
-import { createGenie, type GenieMessage } from '@twiggy/agent';
+import { createVoice, createGenie, type GenieMessage } from '@twiggy/agent';
 import type { ChatData, ChatMessage } from '@twiggy/schemas';
 import type { LanguageModel } from 'ai';
 import { createHash } from 'node:crypto';
@@ -24,6 +24,8 @@ export interface AppOptions {
   models?: ServerConfig['genie']['models'];
   /** The time the app thinks it is. It moves only with `wait()`, unless it is the real time. */
   startAt?: number | 'now';
+  /** Answers instead of Groq's speech recognition. Without it there is no voice. */
+  whisper?: typeof fetch;
 }
 
 /** What Genie sent back for one message. */
@@ -47,6 +49,7 @@ export async function startApp({
   model,
   narration = 'template',
   models,
+  whisper,
   startAt = Date.parse('2026-12-23T08:00:00Z'),
 }: AppOptions = {}) {
   const { db, drop } = await createTestDatabase();
@@ -66,6 +69,7 @@ export async function startApp({
     config,
     now: () => new Date(startAt === 'now' ? Date.now() + time : time),
     genie: createGenie(config.genie, model ?? null),
+    voice: createVoice({ groqApiKey: whisper ? 'test' : null, model: 'whisper' }, whisper),
   });
   server.on('request', app);
   const clients: Client[] = [];

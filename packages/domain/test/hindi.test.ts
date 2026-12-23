@@ -236,12 +236,27 @@ describe('everyday Hinglish', () => {
     }
   });
 
+  it('knows peanuts however speech recognition spells them', () => {
+    // Each of these came back from a speech model, or from people typing by ear.
+    const heard = ['मूंपली', 'मून्पली', 'मूंगपली', 'moongfali', 'mungphali', 'moong phali', 'munafli'];
+    for (const name of [...heard, 'moomphali', 'mumfali'])
+      expect(parseRequest(`Mujhe kuch tika chahiye, ${name} se allergy hai`)).toMatchObject({
+        allergens: ['peanut'],
+        spiceMin: 3,
+        uncovered: [],
+      });
+    expect(parseRequest('moong dal, paneer tika').allergens).toEqual([]);
+    expect(parseRequest('monopoly').uncovered).toEqual(['monopoly']);
+  });
+
   it('stays fast on hostile input', () => {
     const started = Date.now();
     for (const text of [
       'मसाला '.repeat(1500),
       'क'.repeat(4000),
       'do sau '.repeat(1200),
+      'mo'.repeat(3000),
+      `m${'a'.repeat(5000)}`,
       'kaju badam '.repeat(800),
       'nahi '.repeat(1500),
     ])

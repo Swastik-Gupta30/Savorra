@@ -85,6 +85,9 @@ class Scanner {
 
 const FRIENDLY_EMOJI = /[🙏👍👌😊🙂😋🤤😀😄😁😍❤]|[\u{1f3fb}-\u{1f3ff}]/gu;
 
+/** Moongfali as people type it and as speech recognition hears it: mungphali, mumpali, munafli. */
+const MOONGFALI = /\bm[ou]{1,2}(?:ng?|m)?a? ?(?:ph?|f)a{0,2}l{1,2}(?:i|ee|y)\b/g;
+
 /** The message in the plain form the rules below expect. */
 export function normalizeRequest(message: string): string {
   const words = romanize(cleanText(message))
@@ -97,6 +100,8 @@ export function normalizeRequest(message: string): string {
     .replace(/(\d)(?=(?:rs|min|mins|minutes?|hours?|hrs?)\b)/g, '$1 ')
     .replace(/-/g, ' ')
     .replace(/(\d) k (?=andar|under)/g, '$1 ke ')
+    .replace(MOONGFALI, 'peanut')
+    .replace(/\b(kuch|bahut|thoda) tika\b/g, '$1 teekha') // but "paneer tika" is a dish
     .replace(/[\p{L}]+/gu, (word) => SPELLINGS.get(word) ?? word)
     .replace(/\s+/g, ' ')
     .trim();

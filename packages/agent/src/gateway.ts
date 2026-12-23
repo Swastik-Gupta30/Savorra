@@ -45,7 +45,7 @@ const LONGEST_WAIT_SECONDS = 3;
 const TIMEOUT_MS: Record<Role, number> = { understand: 8_000, narrate: 8_000, delegate: 15_000 };
 
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
-const numberIn = (headers: Record<string, string> | undefined, name: string) => {
+export const numberIn = (headers: Record<string, string> | undefined, name: string) => {
   const value = Number.parseFloat(headers?.[name] ?? '');
   return Number.isFinite(value) ? value : undefined;
 };

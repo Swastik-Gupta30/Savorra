@@ -39,7 +39,7 @@ export const SPELLINGS: ReadonlyMap<string, string> = new Map([
       ['mangwa lo', 'mangwalo mangalo'],
       ['mangwa', 'manga mangva'],
       ['mangwao', 'mangao mangvao mangwaao'],
-      ['doodh', 'dudh'],
+      ['doodh', 'dudh dood dud'],
       ['meetha', 'mitha meethi'],
       ['bhookh', 'bhook bhuk bhukh'],
       ['bhookha', 'bhukha bhuka bhooka bhukhi bhookhi'],

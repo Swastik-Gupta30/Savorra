@@ -35,14 +35,15 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export async function request(
   method: Method,
   path: string,
-  body?: object,
+  body?: object | Blob,
   signal?: AbortSignal,
 ): Promise<Response> {
+  const recording = body instanceof Blob;
   const res = await fetch(`/api${path}`, {
     method,
     ...(body && {
-      body: JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json' },
+      body: recording ? body : JSON.stringify(body),
+      headers: { 'Content-Type': recording ? body.type : 'application/json' },
     }),
     ...(signal && { signal }),
   }).catch((error: unknown) => {

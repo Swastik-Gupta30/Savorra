@@ -61,7 +61,7 @@
 
 .composer {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   align-items: end;
   border: 1.5px solid var(--ink);
   border-radius: 30px;
@@ -82,6 +82,12 @@
   line-height: 1.4;
   resize: none;
 }
+/* The hint stays on one line. What is typed can take as many as it needs. */
+.composer textarea:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .composer button {
   display: grid;
   place-items: center;
@@ -99,6 +105,40 @@
 .composer button:disabled {
   background: var(--line);
   color: var(--ink-soft);
+}
+.composer-status {
+  grid-column: 1 / -1;
+  padding: 12px 26px 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.composer-status:empty {
+  padding: 0;
+}
+.composer-status small {
+  display: block;
+}
+.composer button.mic {
+  margin-right: 0;
+  background: none;
+  color: var(--ink);
+}
+.composer button.mic:hover:not(:disabled) {
+  background: var(--line);
+}
+.composer button.mic[aria-disabled='true'] {
+  background: none;
+  color: var(--ink-soft);
+}
+/* The ring grows with the voice. --level comes from the microphone (lib/recorder.ts). */
+.composer button.mic.is-on {
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 9px) color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--on-accent);
+}
+.composer button.mic.is-on:hover:not(:disabled) {
+  background: var(--accent-deep);
 }
 
 /* An empty chat */
@@ -354,6 +394,13 @@
   }
 }
 @media (max-width: 640px) {
+  .composer textarea {
+    padding-left: 20px;
+    font-size: 1.0625rem;
+  }
+  .composer-status {
+    padding: 12px 20px 0;
+  }
   .nearby-dishes {
     grid-template-columns: 1fr 1fr;
   }

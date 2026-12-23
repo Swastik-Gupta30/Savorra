@@ -1,4 +1,4 @@
-import { createGenie, type Genie } from '@twiggy/agent';
+import { createGenie, createVoice, type Genie, type Voice } from '@twiggy/agent';
 import { TwiggyError, createServices } from '@twiggy/core';
 import type { Database } from '@twiggy/db';
 import express, { type Express } from 'express';
@@ -7,6 +7,7 @@ import { createChat } from './chat';
 import type { ServerConfig } from './config';
 import { errorHandler, securityHeaders } from './http';
 import { createMcp } from './mcp';
+import { createVoiceApi } from './voice';
 
 export interface AppDeps {
   db: Database;
@@ -15,6 +16,8 @@ export interface AppDeps {
   now?: () => Date;
   /** Tests pass one with scripted language models. */
   genie?: Genie;
+  /** Tests pass one that never calls Groq. */
+  voice?: Voice;
 }
 
 export function createApp({
@@ -22,6 +25,7 @@ export function createApp({
   config,
   now = () => new Date(),
   genie = createGenie(config.genie),
+  voice = createVoice({ groqApiKey: config.genie.groqApiKey, model: config.genie.voiceModel }),
 }: AppDeps): Express {
   const services = createServices({ db, now, config: config.core });
   const app = express();
@@ -37,6 +41,8 @@ export function createApp({
       .catch(() => ({ ready: false, db: 'unreachable' }));
     res.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'not ready', ...status });
   });
+
+  app.use('/api/voice', createVoiceApi(services, config, voice));
 
   // Any content type is read as JSON. Ignoring a body sent without the header would silently
   // drop what was in it, such as an allergy.

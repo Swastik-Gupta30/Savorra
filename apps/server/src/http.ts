@@ -18,10 +18,28 @@ export const LIMITS = {
   mcp: { limit: 120, windowSeconds: 60 },
   /** Template replies cost nothing, so this only stops floods. Groq's quota has its own limits. */
   chat: { limit: 20, windowSeconds: 60 },
+  voice: { limit: 6, windowSeconds: 60 },
   login: { limit: 10, windowSeconds: 60 },
   evalTokenPerIp: { limit: 60, windowSeconds: 60 },
   evalTokenPerDay: { limit: 2000, windowSeconds: 24 * 60 * 60 },
 } satisfies Record<string, RateLimit>;
+
+const DAY = 24 * 60 * 60;
+
+/** Counts one more use today. False once the limit is reached, for features that can do without. */
+export async function withinDailyLimit(
+  services: Services,
+  key: string,
+  limit: number,
+): Promise<boolean> {
+  try {
+    await services.countRequest(key, { limit, windowSeconds: DAY });
+    return true;
+  } catch (error) {
+    if (error instanceof TwiggyError && error.code === 'RATE_LIMITED') return false;
+    throw error;
+  }
+}
 
 export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.locals.requestId = randomUUID();
@@ -175,6 +193,7 @@ export function assertSameOrigin(req: Request): void {
   const host = origin && URL.canParse(origin) ? new URL(origin).host : null;
   if (host === null || host !== req.get('host'))
     throw new TwiggyError('FORBIDDEN', 'This request must come from the Twiggy web app.');
-  if (Number(req.get('content-length') ?? 0) > 0 && !req.is('application/json'))
+  // Forms on other websites can't send either of these types.
+  if (Number(req.get('content-length') ?? 0) > 0 && !req.is(['application/json', 'audio/*']))
     throw new TwiggyError('VALIDATION_ERROR', 'Send JSON.', { issues: [] });
 }

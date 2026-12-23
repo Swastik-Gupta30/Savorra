@@ -181,7 +181,7 @@ async function nearMiss(
         say(
           t,
           `The cheapest ${food} I can get you is ${dish}: ${inr(total)} with GST and fees, which is ${inr(Number(over.toFixed(2)))} over your ${inr(maxTotalInr ?? 0)}.`,
-          `Sabse sasta ${food} ${dish} hai: GST aur fees ke saath ${inr(total)}, aapke ${inr(maxTotalInr ?? 0)} se ${inr(Number(over.toFixed(2)))} zyada.`,
+          `Sabse sasta ${food} hai ${dish}: GST aur fees ke saath ${inr(total)}, yaani aapke ${inr(maxTotalInr ?? 0)} se ${inr(Number(over.toFixed(2)))} zyada.`,
         ),
       late &&
         say(

@@ -19,9 +19,17 @@ let browser: Browser;
 let page: Page;
 let site: string;
 const broken: string[] = [];
+/** The recordings that would have gone to Groq. */
+const recordings: File[] = [];
 
 beforeAll(async () => {
-  app = await startApp({ startAt: 'now' });
+  app = await startApp({
+    startAt: 'now',
+    whisper: async (_url, init) => {
+      recordings.push((init?.body as FormData).get('file') as File);
+      return Response.json({ segments: [{ text: 'Haan, masala dosa.', no_speech_prob: 0.01 }] });
+    },
+  });
   const root = fileURLToPath(new URL('../apps/web', import.meta.url));
   const api = { target: app.mcpUrl.replace('/mcp', ''), changeOrigin: false };
   web = await createServer({
@@ -33,7 +41,9 @@ beforeAll(async () => {
   });
   await web.listen();
   site = web.resolvedUrls?.local[0]?.replace(/\/$/, '') ?? '';
-  browser = await chromium.launch({ channel: 'chrome' });
+  // Chrome's pretend microphone beeps once a second.
+  const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+  browser = await chromium.launch({ channel: 'chrome', args });
   const person = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
@@ -310,6 +320,39 @@ describe('the web app', () => {
     await expectAccessible('an order on its way on a phone');
     await assistant.ok('cancel_order', { order_id: placed.order_id });
     await expect.poll(() => coming.count()).toBe(0);
+  });
+
+  it('writes down what someone says, and leaves sending it to them', async () => {
+    await page.goto(site);
+    const box = page.getByLabel('Message to Genie');
+    await box.fill('For lunch:');
+    await button('Speak your message').click();
+    await button('Finish recording').waitFor();
+    await expectAccessible('a recording on a phone');
+    await page.getByText(/^Listening, 1 s/).waitFor();
+    await button('Finish recording').click();
+    await expect.poll(() => box.inputValue()).toBe('For lunch: Haan, masala dosa.');
+    expect(recordings).toHaveLength(1);
+    expect(recordings[0]?.name).toBe('recording.webm');
+    expect(recordings[0]?.size).toBeGreaterThan(1000);
+    expect(await page.locator('.order-card').count()).toBe(0); // nothing was sent
+    await page.getByText('Check the words, then send.').waitFor();
+    await expectAccessible('a message to check');
+
+    // Escape throws a recording away.
+    await button('Speak your message').click();
+    await button('Finish recording').waitFor();
+    await page.keyboard.press('Escape');
+    await button('Speak your message').waitFor();
+    expect(recordings).toHaveLength(1);
+
+    await page.evaluate(
+      `navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('blocked', 'NotAllowedError'))`,
+    );
+    await button('Speak your message').click();
+    await page.getByText(/The microphone is blocked/).waitFor();
+    expect(await box.inputValue()).toBe('For lunch: Haan, masala dosa.');
   });
 
   it('changes what someone eats, everywhere at once, and asks before allowing more', async () => {

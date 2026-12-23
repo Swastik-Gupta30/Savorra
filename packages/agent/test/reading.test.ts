@@ -130,7 +130,7 @@ describe('Hinglish cues', () => {
     const reading = readMessage(message);
     expect(reading).toMatchObject({
       ...cues,
-      unclear: message.startsWith('moong') ? ['moongfali'] : [],
+      unclear: message.startsWith('moong') ? ['peanut'] : [],
     });
   });
   it('notices the language in either script', () => {

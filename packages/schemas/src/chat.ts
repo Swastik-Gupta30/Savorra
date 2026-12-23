@@ -38,6 +38,14 @@ export type ChatData = {
   quota: { mode: 'fast' };
 };
 
+/** What a recording says. It is for the user to read and send, never sent by itself. */
+export type VoiceOut = {
+  /** Empty if nothing could be made of it. */
+  text: string;
+  /** Why the text is empty, in words for the user. */
+  note: string | null;
+};
+
 /** Sent with the start of each reply. */
 export type ChatMetadata = { conversation_id: string };
 

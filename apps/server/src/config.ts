@@ -19,6 +19,8 @@ const environment = z.object({
   GENIE_MODEL: z.string().default('openai/gpt-oss-120b'),
   GENIE_UNDERSTAND_MODEL: z.string().default('openai/gpt-oss-20b'),
   GENIE_FALLBACK_MODELS: z.string().default('qwen/qwen3.8-27b'),
+  VOICE_MODEL: z.string().default('whisper-large-v3'),
+  VOICE_DAILY_CAP: z.coerce.number().int().positive().default(20),
   GENIE_NARRATION: z.enum(['llm', 'template']).default('llm'),
   GENIE_DAILY_TURN_CAP: z.coerce.number().int().positive().default(60),
   LLM_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(9),
@@ -39,6 +41,9 @@ export interface ServerConfig {
   genie: GenieConfig & {
     /** Messages a day in which one user may use the language model. After that: templates. */
     modelTurnsPerDay: number;
+    voiceModel: string;
+    /** Recordings a day per user. Groq allows 100 a day for everybody together. */
+    recordingsPerDay: number;
     limits: LlmLimits;
   };
 }
@@ -76,6 +81,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       },
       narration: e.GENIE_NARRATION,
       modelTurnsPerDay: e.GENIE_DAILY_TURN_CAP,
+      voiceModel: e.VOICE_MODEL,
+      recordingsPerDay: e.VOICE_DAILY_CAP,
       limits: {
         requestsPerMinute: e.LLM_REQUESTS_PER_MINUTE,
         requestsPerDay: 100,
