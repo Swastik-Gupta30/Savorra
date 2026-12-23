@@ -347,6 +347,12 @@
 .onboarding-back:hover {
   color: var(--ink);
 }
+.onboarding-privacy {
+  max-width: 36em;
+  margin-top: 20px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
 .onboarding-login {
   color: var(--ink-soft);
 }

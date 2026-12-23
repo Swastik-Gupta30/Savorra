@@ -4,6 +4,7 @@ import { ALLERGENS, type Allergen, type Diet } from '../lib/diet';
 import { inr } from '../lib/format';
 import { Link, navigate, useTitle } from '../lib/router';
 import { useSession, type SignUp } from '../lib/session';
+import { PRIVACY } from '../lib/privacy';
 import type { Tone } from '../tiffin/live';
 import { PackingTiffin } from '../tiffin/packing';
 import { AllergyChoice, BudgetChoice, DietChoice } from '../ui/choices';
@@ -244,6 +245,7 @@ export function Onboarding() {
                 value={person.password}
                 onChange={(event) => setPerson({ ...person, password: event.target.value })}
               />
+              <p className="onboarding-privacy">{PRIVACY}</p>
               <Next type="submit" busy={busy}>
                 {busy ? 'Creating your account' : 'Create account'}
               </Next>

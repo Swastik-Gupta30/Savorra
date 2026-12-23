@@ -158,6 +158,7 @@ describe('the web app', () => {
     await page.getByLabel('Name').fill('Asha');
     await page.getByLabel('Email').fill('asha@example.com');
     await page.getByLabel('Password').fill('a short test sentence');
+    await page.getByText(/AI models run by Groq/).waitFor();
     await expectAccessible('the account question');
     await button('Create account').click();
     await page.getByRole('heading', { name: /, Asha\?$/ }).waitFor();

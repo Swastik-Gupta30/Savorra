@@ -5,6 +5,7 @@ import type { Allergen } from '../lib/diet';
 import { capital, clockTime, dayOf, listed, readable, toYou } from '../lib/format';
 import { navigate, useTitle } from '../lib/router';
 import { useAccount, useSession } from '../lib/session';
+import { PRIVACY } from '../lib/privacy';
 import { AllergyChoice, BudgetChoice, DietChoice } from '../ui/choices';
 import { Button, Confirm, CopyBox, Field, Problem } from '../ui/controls';
 import { Icon } from '../ui/icons';
@@ -514,6 +515,7 @@ function Account() {
     );
   return (
     <Section id="account" about={`${user.display_name}, ${user.email ?? 'no email'}`}>
+      <p className="section-about">{PRIVACY}</p>
       {problem && <Problem>{problem}</Problem>}
       <div className="row">
         <Button onClick={() => void leave()}>Log out</Button>
