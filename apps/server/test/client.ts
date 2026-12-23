@@ -12,7 +12,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request, { type Agent, type Test } from 'supertest';
 import { createApp } from '../src/app';
-import { readConfig } from '../src/config';
+import { readConfig, type ServerConfig } from '../src/config';
 
 export const ORIGIN = 'http://app.test';
 
@@ -20,6 +20,8 @@ export interface AppOptions {
   /** Genie's language models, by id. Without one Genie works from its parser and templates. */
   model?: (id: string) => LanguageModel;
   narration?: 'llm' | 'template';
+  /** Which models Genie asks for. The defaults if left out. */
+  models?: ServerConfig['genie']['models'];
   /** The time the app thinks it is. It moves only with `wait()`. */
   startAt?: number;
 }
@@ -44,6 +46,7 @@ export interface GenieReply {
 export async function startApp({
   model,
   narration = 'template',
+  models,
   startAt = Date.parse('2026-12-23T08:00:00Z'),
 }: AppOptions = {}) {
   const { db, drop } = await createTestDatabase();
@@ -56,7 +59,7 @@ export async function startApp({
     ...base,
     trustForwardedFor: true,
     live: { pollMs: 25, maxMs: 10_000 },
-    genie: { ...base.genie, mcpUrl, narration },
+    genie: { ...base.genie, mcpUrl, narration, models: models ?? base.genie.models },
   };
   const app = createApp({
     db,

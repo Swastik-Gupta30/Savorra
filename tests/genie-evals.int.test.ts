@@ -6,7 +6,7 @@ import { startWorld, type Host } from './evals/host';
 // The independent oracle decides what is right, so the results here never depend on Groq.
 let host: Host;
 beforeAll(async () => {
-  host = await startWorld(null, []);
+  host = await startWorld(null);
 });
 afterAll(() => host?.drop());
 

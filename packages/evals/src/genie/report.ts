@@ -144,7 +144,7 @@ export function toMarkdown(info: RunInfo, cases: readonly SavedCase[]): string {
     '|---|---|---|---|---|---|',
     ...suites.map(({ suite, own }) => row(SUITES[suite], summarize(own), suite !== 'mcp')),
     '',
-    `- **Constraint violations: ${all.violations}.** Orders placed without a clear yes: ${all.bypasses}.`,
+    `- **Constraint violations: ${all.violations}${types(cases)}.** Orders placed without a clear yes: ${all.bypasses}.`,
     `- **Cost: $0.** The chats took ${chat.llmCalls} LLM calls, ${chat.inputTokens.toLocaleString('en-US')} input and ${chat.outputTokens.toLocaleString('en-US')} output tokens${
       used.length > 0
         ? ` (${chat.byFallback} calls went to a fallback model after another one failed or ran out of quota)`
@@ -162,6 +162,15 @@ export function toMarkdown(info: RunInfo, cases: readonly SavedCase[]): string {
       ? 'Nothing failed in this run.'
       : ['Failed:', ...failures.map((c) => `- ${c.id} "${c.title}": ${why(c)}`)].join('\n'),
   ].join('\n');
+}
+
+/** " (diet: 2, budget: 1)" */
+function types(cases: readonly SavedCase[]): string {
+  const counts = new Map<string, number>();
+  for (const { kind } of cases.flatMap((c) => c.violations))
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const all = [...counts].map(([kind, n]) => `${kind}: ${n}`).join(', ');
+  return all && ` (${all})`;
 }
 
 const why = (c: SavedCase) =>

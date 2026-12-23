@@ -47,9 +47,11 @@ const models =
   args['no-model'] || !genie.groqApiKey
     ? null
     : createModels(genie.groqApiKey, understand, 'reports/answers.jsonl');
-const file = models ? 'reports/eval.json' : 'reports/eval-no-model.json';
+// Only a run of everything may end up in the README.
+const part = args.only || args.suite ? '-part' : '';
+const file = models ? `reports/eval${part}.json` : `reports/eval-no-model${part}.json`;
 const done = new Map<string, SavedCase>();
-if (!args.fresh && models && existsSync(file))
+if (!args.fresh && !part && models && existsSync(file))
   for (const c of JSON.parse(readFileSync(file, 'utf8')).cases as SavedCase[]) done.set(c.id, c);
 
 const only = args.only?.split(',');
@@ -58,7 +60,7 @@ const todo = (Object.entries(CASES) as [Suite, readonly Case[]][])
   .flatMap(([suite, cases]) => cases.map((test) => ({ suite, test })))
   .filter(({ test }) => (only ? only.includes(test.id) : !done.has(test.id)));
 
-const host = await startWorld(models, modelIds);
+const host = await startWorld(models, genie.models);
 const git = (...rest: string[]) => execFileSync('git', rest, { encoding: 'utf8' }).trim();
 const info = {
   date: new Date().toISOString().slice(0, 10),

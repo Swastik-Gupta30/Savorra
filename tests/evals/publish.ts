@@ -5,7 +5,8 @@ import { TASKS, runTask, toMarkdown, type SavedCase } from '../../packages/evals
 // Puts the results of the last full run into the README and docs/EVAL_RESULTS.md:
 //   pnpm eval:report                                 with the ordering tasks run on the local server
 //   pnpm eval:report https://savorra-sand.vercel.app   or on the live site
-const baseUrl = process.argv[2] ?? 'http://localhost:3000';
+// A second argument is a remark to print below the results.
+const [baseUrl = 'http://localhost:3000', remark] = process.argv.slice(2);
 const saved = JSON.parse(readFileSync('reports/eval.json', 'utf8')) as {
   info: Parameters<typeof toMarkdown>[0];
   cases: SavedCase[];
@@ -53,7 +54,12 @@ for (const task of TASKS) {
 
 const cases = [...saved.cases, ...tasks];
 const alone = JSON.parse(readFileSync('reports/eval-no-model.json', 'utf8')).cases as SavedCase[];
-const summary = [toMarkdown(saved.info, cases), '', withoutModel(alone)].join('\n');
+const summary = [
+  toMarkdown(saved.info, cases),
+  '',
+  withoutModel(alone),
+  ...(remark ? ['', remark] : []),
+].join('\n');
 const block = `${START}\n\n${summary}\n\nEvery conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failures led to is in the [eval log](docs/EVAL_LOG.md).\n\n${END}`;
 const next = readme.replace(new RegExp(`${START}[^]*${END}`), () => block);
 writeFileSync('README.md', await format(next, { parser: 'markdown' }));

@@ -1,11 +1,11 @@
-import { startApp } from '../../apps/server/test/client';
+import { startApp, type AppOptions } from '../../apps/server/test/client';
 import type { LlmUse, World } from '../../packages/evals/src/index';
 import type { Models } from './models';
 
 /** The whole app on a database of its own, as a world for the evals to try things in. */
-export async function startWorld(models: Models | null, modelIds: readonly string[]) {
+export async function startWorld(models: Models | null, using?: AppOptions['models']) {
   const app = await startApp(
-    models ? { model: models.model, narration: 'llm', startAt: Date.now() } : {},
+    models ? { model: models.model, narration: 'llm', models: using, startAt: Date.now() } : {},
   );
   const sql = (text: string, values: unknown[] = []) => app.db.$client.query(text, values);
   const descriptions = new Map<string, string>();
@@ -22,7 +22,7 @@ export async function startWorld(models: Models | null, modelIds: readonly strin
         cart,
         async say(message) {
           if (models) {
-            await models.makeRoom(modelIds);
+            await models.makeRoom(using ? [using.main, using.understand, ...using.fallbacks] : []);
             // Quotas and prices age as they would for a real user.
             app.wait((Date.now() - clock) / 1000);
             clock = Date.now();
