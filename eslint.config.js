@@ -39,7 +39,9 @@ function importRules(name, allowed, extraPatterns = []) {
 }
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/coverage/**', '.vercel/**', 'data/**'] },
+  {
+    ignores: ['**/dist/**', '**/coverage/**', '.vercel/**', '.claude/**', 'reports/**', 'data/**'],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
