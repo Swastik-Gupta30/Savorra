@@ -275,13 +275,14 @@ Without a Groq key, Genie uses its parser and templates, and voice is off. [.env
 
 ## Testing
 
-| Command                | What it does                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`            | Runs the whole suite, over 1,200 tests. Needs PostgreSQL and Google Chrome.                                            |
-| `pnpm test:unit`       | Runs only the tests that need no database.                                                                             |
-| `pnpm eval:mcp <url>`  | Runs 15 ordering tasks against a server through its MCP tools, with allergen, diet, budget and prompt-injection traps. |
-| `pnpm eval`            | Runs 95 conversations with Genie on the real models. Needs a Groq key.                                                 |
-| `pnpm eval --no-model` | Runs the same conversations without a model, in about a minute.                                                        |
+| Command                          | What it does                                                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                      | Runs the whole suite, over 1,200 tests. Needs PostgreSQL and Google Chrome.                                            |
+| `pnpm test:unit`                 | Runs only the tests that need no database.                                                                             |
+| `pnpm eval:mcp <url>`            | Runs 15 ordering tasks against a server through its MCP tools, with allergen, diet, budget and prompt-injection traps. |
+| `pnpm eval`                      | Runs 95 conversations with Genie on the real models. Needs a Groq key.                                                 |
+| `pnpm eval --no-model`           | Runs the same conversations without a model, in about a minute.                                                        |
+| `pnpm lint` and `pnpm typecheck` | Check code style, package boundaries and types.                                                                        |
 
 The 95 conversations are the 40 sample requests, 38 scripted ones that try to trip Genie up, and 17 in wording nobody planned for. An independent copy of the rules decides what is right. It reads orders and carts from the API, never from what Genie claims.
 
