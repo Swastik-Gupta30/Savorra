@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useGenie } from '../lib/genie';
 import { canRecord, useRecorder } from '../lib/recorder';
+import { hush } from '../lib/speech';
 import { Icon } from '../ui/icons';
 
 const MAX = 1000;
@@ -26,7 +27,10 @@ export function Composer({ placeholder }: { placeholder: string }) {
   const waiting = voice.state === 'asking' || voice.state === 'writing';
   const onMic = () => {
     if (recording) voice.stop();
-    else if (!waiting) void voice.start();
+    else if (!waiting) {
+      hush(); // or Genie would hear itself
+      void voice.start();
+    }
   };
   const status = {
     idle: voice.note,

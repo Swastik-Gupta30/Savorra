@@ -336,6 +336,7 @@ The AI SDK UI message stream carries (types in `packages/schemas/src/chat.ts`):
 - **data parts**: `data-policy {decision, reason, llm_calls}` (why Genie asked or acted) · `data-cart` (drives the live cart panel) · `data-preview` (the order card, with `second_yes` for orders above ₹2,000) · `data-options` (quick replies) · `data-order` (a placed or tracked order) · `data-quota` (the "fast mode" badge when templates stand in for the model)
 - **event messages** (G3, planned): order status changes from SSE are appended to the conversation as `role: event` ("🛵 Out for delivery, about 9 min"), including orders placed from Claude Desktop.
 - **Voice** (`voice.ts`): the microphone button records up to 30 seconds, and `POST /api/voice/transcribe` has Groq's `whisper-large-v3` write it down. The words go into the message box, **never straight to Genie**: a misheard allergy or yes must not act by itself. From there they are a message like any other. A short hint shows Whisper the vocabulary and asks for Latin letters; Hindi script is understood too. Silence, an echo of the hint and unreadable scripts are recognized and explained.
+- **Spoken replies** (`apps/web/src/lib/speech.ts`): "Read aloud" at the top of the chat has the browser read each new reply. It is off until the user turns it on, uses a voice on the device where there is one, needs no quota, and stops when the microphone starts.
 
 ### 12.1 Time of day
 

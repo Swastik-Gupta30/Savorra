@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Cart, cartSummary } from '../cart/cart';
 import { Composer } from '../chat/composer';
 import { Conversation } from '../chat/conversation';
+import { ReadAloud } from '../chat/read-aloud';
 import { ApiError, api, messageOf, serverNow } from '../lib/api';
 import { dayOf, inr } from '../lib/format';
 import { useGenie } from '../lib/genie';
@@ -52,6 +53,7 @@ export function Table() {
               <Icon name="plus" size={18} /> New chat
             </button>
           )}
+          <ReadAloud />
         </div>
         <div className="table-scroll">
           {loading ? (

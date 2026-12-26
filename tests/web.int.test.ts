@@ -356,6 +356,41 @@ describe('the web app', () => {
     expect(await box.inputValue()).toBe('For lunch: Haan, masala dosa.');
   });
 
+  it('reads new replies aloud, once someone asks for it', async () => {
+    await page.goto(site);
+    await button('New chat').click();
+    await page.evaluate(`globalThis.said = [];
+      speechSynthesis.speak = (words) => said.push(words.text);
+      speechSynthesis.cancel = () => said.push('(quiet)')`);
+    const said = () => page.evaluate('said.splice(0)') as Promise<string[]>;
+    const ask = async (text: string) => {
+      const before = await page.locator('.reply').count();
+      await page.getByLabel('Message to Genie').fill(text);
+      await button('Send').click();
+      await expect.poll(() => page.locator('.reply').count()).toBe(before + 1);
+      await button('Send').waitFor();
+    };
+    await ask('hello');
+    expect((await said()).filter((words) => words !== '(quiet)')).toEqual([]);
+
+    const aloud = button('Read aloud');
+    await aloud.click();
+    expect(await aloud.getAttribute('aria-pressed')).toBe('true');
+    expect((await said()).length).toBeGreaterThan(1); // the reply on the screen
+    await expectAccessible('spoken replies on a phone');
+    await ask('hello again');
+    await expect
+      .poll(async () => (await said()).some((w) => /\w/.test(w) && w !== '(quiet)'))
+      .toBe(true);
+
+    await button('Speak your message').click(); // it must not hear itself
+    await button('Finish recording').waitFor();
+    expect(await said()).toContain('(quiet)');
+    await page.keyboard.press('Escape');
+    await aloud.click();
+    expect(await aloud.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('changes what someone eats, everywhere at once, and asks before allowing more', async () => {
     await page.goto(`${site}/settings`);
     await page.getByRole('checkbox', { name: /Dairy/ }).check({ force: true });

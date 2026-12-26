@@ -32,7 +32,7 @@
 - **Food safety first.** Dishes that break the user's diet or allergies are left out of search, refused in the cart, and checked again when the order is placed.
 - **Honest totals.** "Under ₹300" means the final amount, with GST, delivery and fees.
 - **A chat that shows its work.** Genie displays every tool call as it runs, with what went in and what came back.
-- **English, Hinglish and Hindi, typed or spoken.** Speech lands in the message box for the user to check. It is never sent by itself.
+- **English, Hinglish and Hindi, typed or spoken.** Speech lands in the message box for the user to check, and is never sent by itself. **Read aloud** speaks Genie's replies.
 - **Live updates.** When Claude changes the cart, the open Genie page follows within seconds.
 - **Works without a language model.** If the free quota runs out, Genie answers from templates and still takes orders.
 
