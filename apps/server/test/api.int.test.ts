@@ -66,7 +66,11 @@ describe('an order from start to finish', () => {
       diet: 0,
       allergen: 2,
     });
-    expect(blocked_matches.map((b) => b.dish_id).sort()).toEqual(['D2708', 'D2712']);
+    expect(blocked_matches.map((b) => b.name).sort()).toEqual([
+      'Dabeli (Regular)',
+      'Vada Pav (Large)',
+    ]);
+    expect(search.text).not.toMatch(/D2708|D2712/); // named, but no id to order them with
 
     const menu = menuOut.strict().parse((await api('/api/restaurants/r109/menu').expect(200)).body);
     expect(menu.items.every((d) => d.safe_for_you)).toBe(true);

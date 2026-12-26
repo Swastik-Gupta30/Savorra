@@ -97,13 +97,14 @@ export const searchOut = z.object({
   blocked_matches: z
     .array(
       z.object({
-        dish_id: z.string(),
         name: z.string(),
         restaurant_id: z.string(),
         reason: z.string(),
       }),
     )
-    .describe('Dishes that fit the request but are unsafe for this user'),
+    .describe(
+      'Dishes that fit the request but are unsafe for this user. Without ids: never offer them.',
+    ),
   name_matches: z.array(
     z.object({
       restaurant_id: z.string(),

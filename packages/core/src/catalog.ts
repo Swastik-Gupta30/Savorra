@@ -194,7 +194,6 @@ export function catalogService(deps: Deps) {
             .map((c) => dishView(c.dish, c.distanceKm, criteria.quantity, restrictions)),
         })),
         blocked_matches: found.blocked.slice(0, MAX_BLOCKED).map(({ dish, problems }) => ({
-          dish_id: dish.id,
           name: dish.name,
           restaurant_id: dish.restaurantId,
           reason: problems.reasons.join(', '),

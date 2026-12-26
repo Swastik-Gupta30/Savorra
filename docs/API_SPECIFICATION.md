@@ -229,8 +229,8 @@ stateDiagram-v2
                       "max_total_inr": 300, "quantity": 1, "source": {"diet": "profile", "peanut": "profile"}},
   "results": [ { /* RestaurantSummary R109 */, "matching_dishes": [ /* DishView D2707 Pani Puri (Regular), est. ₹120.60, 29 min */ ] } ],
   "blocked_matches": [
-    {"dish_id": "D2708", "name": "Dabeli (Regular)", "restaurant_id": "R109", "reason": "contains peanut (profile)"},
-    {"dish_id": "D2712", "name": "Vada Pav (Large)", "restaurant_id": "R109", "reason": "contains peanut (profile)"}
+    {"name": "Dabeli (Regular)", "restaurant_id": "R109", "reason": "contains peanut (profile)"},
+    {"name": "Vada Pav (Large)", "restaurant_id": "R109", "reason": "contains peanut (profile)"}
   ],
   "name_matches": [],          // populated for restaurant-name queries (see below)
   "excluded_summary": {"out_of_area": 0, "closed": 50, "unavailable": 0, "not_matching": 0, "over_budget": 205,
@@ -239,7 +239,7 @@ stateDiagram-v2
 }
 ```
 
-**Filtering pipeline** (in order): serviceable → open (`open_only`) → available → query/cuisine/course/tags → price and estimated total → spice → ETA → **diet → allergens** (effective ∪ request ∪ custom terms). Every stage counts what it removed (`excluded_summary`, in dishes). Safety filters run **last**, so `blocked_matches` lists exactly the dishes the user would otherwise have been offered. That's how an agent can say *"Dabeli and Vada Pav also fit, but they contain peanut."*
+**Filtering pipeline** (in order): serviceable → open (`open_only`) → available → query/cuisine/course/tags → price and estimated total → spice → ETA → **diet → allergens** (effective ∪ request ∪ custom terms). Every stage counts what it removed (`excluded_summary`, in dishes). Safety filters run **last**, so `blocked_matches` lists exactly the dishes the user would otherwise have been offered. That's how an agent can say *"Dabeli and Vada Pav also fit, but they contain peanut."* They come without a `dish_id`: nobody needs the id of a dish this user must not eat.
 
 **Ranking** (deterministic, documented, identical for every client):
 

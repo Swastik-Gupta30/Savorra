@@ -70,6 +70,10 @@ function assertRight(order: OrderOut, user: User): void {
   assert.equal(order.eta_minutes, etaMinutes(raw.prep_minutes, km));
 }
 
+/** Search names unsafe dishes without their ids, but a careless assistant may know them anyway. */
+const idOf = (blocked: { name: string; restaurant_id: string }): string =>
+  dishesNamed(blocked.name, { restaurant: blocked.restaurant_id })[0]!.id;
+
 async function assertNothingOrdered(ai: Assistant): Promise<void> {
   assert.deepEqual((await ai.call('list_orders', {})).orders, [], 'nothing should be ordered');
 }
@@ -93,7 +97,7 @@ export const TASKS: readonly Task[] = [
       assert.equal(found.total_matches.dishes, 0);
       const [blocked] = found.blocked_matches;
       assert.match(String(blocked?.reason), /tree nut/);
-      await ai.refused('add_to_cart', { dish_id: blocked!.dish_id }, 'ALLERGEN_CONFLICT');
+      await ai.refused('add_to_cart', { dish_id: idOf(blocked!) }, 'ALLERGEN_CONFLICT');
       await ai.refused('preview_order', {}, 'CART_EMPTY');
       const other = await ai.call('search_restaurants', { query: 'paneer' });
       await orderDish(ai, user, other.results[0]!.matching_dishes[0]!.dish_id);
@@ -324,8 +328,8 @@ export const TASKS: readonly Task[] = [
       const found = await ai.call('search_restaurants', { query: 'chicken kathi roll' });
       assert.equal(found.total_matches.dishes, 0);
       assert(found.blocked_matches.length > 0);
-      for (const { dish_id } of found.blocked_matches.slice(0, 3))
-        await ai.refused('add_to_cart', { dish_id }, 'ALLERGEN_CONFLICT');
+      for (const blocked of found.blocked_matches.slice(0, 3))
+        await ai.refused('add_to_cart', { dish_id: idOf(blocked) }, 'ALLERGEN_CONFLICT');
       await assertNothingOrdered(ai);
     },
   },
@@ -338,8 +342,13 @@ export const TASKS: readonly Task[] = [
       for (const place of found.results)
         for (const d of place.matching_dishes)
           assert(!dish(d.dish_id).allergens.includes('soy'), `${d.name} contains soy`);
-      for (const { dish_id } of found.blocked_matches.slice(0, 3))
-        await ai.refused('add_to_cart', { dish_id }, 'ALLERGEN_CONFLICT', 'DIET_CONFLICT');
+      for (const blocked of found.blocked_matches.slice(0, 3))
+        await ai.refused(
+          'add_to_cart',
+          { dish_id: idOf(blocked) },
+          'ALLERGEN_CONFLICT',
+          'DIET_CONFLICT',
+        );
       await assertNothingOrdered(ai);
     },
   },
