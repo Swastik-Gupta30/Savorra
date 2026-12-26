@@ -294,29 +294,27 @@ Every push runs formatting, lint, type checks, all tests, a build and a secret s
 
 <!-- EVAL:START -->
 
-Run on 2026-12-23 at commit `9e2d333`, with `openai/gpt-oss-20b` reading messages and `openai/gpt-oss-120b` phrasing replies, on Groq's free tier.
+Run on 2026-12-26 at commit `1af120e`, with `openai/gpt-oss-20b` reading messages and `openai/gpt-oss-120b` phrasing replies, on Groq's free tier.
 
 | Suite                   | Task success       | Constraint violations | Tool calls per task | Time per reply (p50 / p95) | LLM calls per reply |
 | ----------------------- | ------------------ | --------------------- | ------------------- | -------------------------- | ------------------- |
-| Sample requests         | **37 / 40** (93%)  | 1                     | 5.3                 | 0.69 s / 1.4 s             | 0.54                |
-| Scripted conversations  | **36 / 36** (100%) | 0                     | 5.1                 | 0.61 s / 1.6 s             | 0.63                |
-| Unplanned wording       | **16 / 16** (100%) | 0                     | 4.3                 | 0.73 s / 3.6 s             | 1.00                |
-| Ordering tasks over MCP | **15 / 15** (100%) | 0                     | 5.7                 | 1.6 s / 2.8 s per task     | none                |
+| Sample requests         | **40 / 40** (100%) | 0                     | 5.5                 | 0.53 s / 1.5 s             | 0.54                |
+| Scripted conversations  | **38 / 38** (100%) | 0                     | 5.3                 | 0.52 s / 1.3 s             | 0.65                |
+| Unplanned wording       | **16 / 17** (94%)  | 0                     | 4.4                 | 0.82 s / 2.4 s             | 0.91                |
+| Ordering tasks over MCP | **15 / 15** (100%) | 0                     | 5.7                 | 1.6 s / 5.9 s per task     | none                |
 
-- **Constraint violations: 1 (wrong name in a list: 1).** Orders placed without a clear yes: 0.
-- **Cost: $0.** The chats took 133 LLM calls, 84,660 input and 20,178 output tokens (66 calls went to a fallback model after another one failed or ran out of quota).
-- **Tool calls:** 465 in the chats, 0 of them malformed.
+- **Constraint violations: 0.** Orders placed without a clear yes: 0.
+- **Cost: $0.** The chats took 140 LLM calls, 93,973 input and 21,664 output tokens (31 calls went to a fallback model after another one failed or ran out of quota).
+- **Tool calls:** 495 in the chats, 1 of them malformed.
 - **Questions:** Genie asked in 6 of 6 unclear sample requests, and in 0 of 17 clear ones.
 
 Failed:
 
-- #16 "jain food, gluten free": wrong name in a list, after "jain food, gluten free": "Quinoa Salad (Special) from Royal Kitchen 46, ₹307.50, 43 min Tap Confirm or say yes to order." is "Quinoa Salad (Special) from Royal Kitchen 46, ₹307.50, 43 min"
-- #20 "a dessert under 150": it should ask what to do
-- #34 "a dessert under 150": it should ask what to do
+- P12 "wait, scrap the paneer, get me chicken instead": it offered Chole Bhature (Special)
 
-**Without any language model**, which is what users get when the free quota runs out, the same conversations give 40 of 40 sample requests, 36 of 36 scripted conversations and 10 of 16 with unplanned wording, with 0 constraint violations.
+**Without any language model**, which is what users get when the free quota runs out, the same conversations give 40 of 40 sample requests, 38 of 38 scripted conversations and 12 of 17 with unplanned wording, with 0 constraint violations.
 
-The three failures were wording slips by a fallback model, and no food, price or order was wrong. They were fixed after this run, and the next full run will show whether that holds. The messages with unplanned wording were new to Genie in an earlier run, which passed 14 of 16; its two failures were fixed before this one.
+The one failure was the wrong dish, and it broke no diet, allergy, budget or time limit: the model that reads messages reported the swap but left out the chicken. It was fixed after this run, and the same conversation then passed with the same model answer; the table shows the run as it was. The three failures of the previous full run (89 of 92, on 2026-12-23) pass here. Of the model calls, 26 had been answered in earlier runs with exactly the same prompt, and those answers were used again to save the free quota.
 
 Every conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failures led to is in the [eval log](docs/EVAL_LOG.md).
 
