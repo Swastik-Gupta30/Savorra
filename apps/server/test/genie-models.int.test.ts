@@ -120,6 +120,23 @@ describe('reading messages with a language model', () => {
     expect(reply.preview?.bill.total_inr).toBeLessThanOrEqual(300);
   });
 
+  it('swaps for the dish the user named, even if the model leaves it out', async () => {
+    const { say } = await app.genie({ diet: 'nonveg' });
+    const card = await say('kadai paneer');
+    const dish = String(card.preview?.items[0]?.name);
+    expect(dish).toMatch(/Paneer/);
+    brain.understand = reads({
+      intent: 'edit_cart',
+      edits: [{ op: 'swap', dish, quantity: null }],
+    });
+    const reply = await say('wait, scrap the paneer, get me chicken instead');
+    const offered = reply.preview
+      ? reply.preview.items.map((i) => i.name)
+      : reply.options.map((o) => o.label);
+    expect(offered.length).toBeGreaterThan(0);
+    for (const name of offered) expect(name).toMatch(/Chicken/);
+  });
+
   it('never places an order on a yes only the model saw', async () => {
     const { say, orders } = await app.genie(veg);
     await say('masala dosa');

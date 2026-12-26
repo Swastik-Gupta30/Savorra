@@ -2,6 +2,13 @@
 
 Real failures found by our tests and evals, and what changed because of them. Newest first.
 
+## 2026-12-27 · "Get me chicken instead" got Chole Bhature
+
+- **Symptom:** the final full live run passed 94 of 95 conversations. In the last one, a user with a paneer dish on the table wrote "wait, scrap the paneer, get me chicken instead", and Genie swapped it for Chole Bhature. No diet, allergy or limit was broken and nothing was ordered, but it was the wrong dish.
+- **Cause:** the model that reads messages reported the swap and left out the chicken, although its own reasoning mentioned it. For food, the model's answer replaced the parser's, and the parser had read "chicken" correctly. The same message had passed in the run before, because the model had included it that time.
+- **Change:** when the model reports a swap without saying for what, the dishes the parser found count, except the one going out. With a "no" or "but" that the parser couldn't place, Genie still doesn't guess.
+- **Result:** the saved model answer that failed now leads to Butter Chicken. The conversation is a test with a scripted model that forgets the chicken. The published result stays 94 of 95, as the run was.
+
 ## 2026-12-23 · A misspelled allergy over REST was ignored
 
 - **Symptom:** a small script for the demo tries to get around the rules (`pnpm demo:attacks`). Its last attempt adds a dish with a field the server doesn't know, `my_allergy: "gluten"`. The MCP server refuses that. The REST API answered 200 and dropped the field. In the same way, `exclude_alergens=peanut` in a search returned dishes with peanut.

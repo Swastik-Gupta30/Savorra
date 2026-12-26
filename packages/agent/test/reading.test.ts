@@ -48,6 +48,33 @@ it('does not take the cause of an allergy for a restaurant', () => {
   expect(alone('masala dosa from Dosa Junction 7').restaurantName).toMatch(/dosa junction 7/i);
 });
 
+describe('a swap for which the model forgot what the user wants instead', () => {
+  const swap = (dish: string | null): Partial<Understanding> => ({
+    intent: 'edit_cart',
+    edits: [{ op: 'swap', dish, quantity: null }],
+  });
+  const chicken = 'wait, scrap the paneer, get me chicken instead';
+  const wanted = (message: string, model: Partial<Understanding>) =>
+    understood(message, model).dishes.map((d) => d.query);
+
+  it('takes it from the message, without the dish that goes out', () => {
+    expect(wanted(chicken, swap('Kadai Paneer (Special)'))).toEqual(['chicken']);
+    expect(wanted(chicken, swap('paneer'))).toEqual(['chicken']);
+  });
+  it('still listens to the model when it did name a dish', () => {
+    const dishes = [{ name: 'Butter Chicken', quantity: null }];
+    expect(wanted(chicken, { ...swap('paneer'), dishes })).toEqual(['butter chicken']);
+  });
+  it.each([
+    ['ditch the paneer', swap('Kadai Paneer (Special)')],
+    ['change the paneer, no chicken please', swap('paneer')],
+    [chicken, swap(null)],
+    [chicken, {}],
+  ])('does not guess for "%s" with %j', (message, model) => {
+    expect(wanted(message, model)).toEqual([]);
+  });
+});
+
 describe('asking what is available', () => {
   it.each<[string, object]>([
     ['any nut free options?', { avoid: ['peanut', 'tree_nut'] }],

@@ -150,6 +150,18 @@ const SPICE = {
 } as const;
 
 /**
+ * "Scrap the paneer, get me chicken": a model may report the swap and forget the chicken. Then the
+ * parser's dishes count, except the one going out, and unless the message has a "no" or "but" in it.
+ */
+function insteadOf(read: Reading, edits: readonly Edit[]): Reading['dishes'] {
+  const [out, ...more] = edits;
+  if (out?.op !== 'swap' || out.target === null || more.length > 0) return [];
+  if (read.unclear.some((word) => CONTRAST.test(word))) return [];
+  const { target } = out;
+  return read.dishes.filter((d) => !target.includes(d.query) && !d.query.includes(target));
+}
+
+/**
  * Adds what the model understood. For safety the stricter reading always wins: allergens are
  * joined, and the lower budget counts. For food the model wins, because the parser has already
  * said it didn't get the whole message.
@@ -187,6 +199,10 @@ export function combine(read: Reading, message: string, model: Understanding): R
   } as const;
   const commands = { track: 'track', cancel_order: 'cancel_order', usual: 'usual' } as const;
   const { intent } = model;
+  const dishes = model.dishes.map((d) => ({
+    query: d.name.toLowerCase(),
+    quantity: positive(d.quantity),
+  }));
   return {
     ...read,
     maxTotalInr: lower(read.maxTotalInr, positive(model.max_total_inr)),
@@ -196,10 +212,7 @@ export function combine(read: Reading, message: string, model: Understanding): R
     spiceMin: read.spiceMin ?? spiceRange?.spiceMin ?? null,
     spiceMax: read.spiceMax ?? spiceRange?.spiceMax ?? null,
     spiceRelative: read.spiceRelative ?? (spice === 'less' || spice === 'more' ? spice : null),
-    dishes: model.dishes.map((d) => ({
-      query: d.name.toLowerCase(),
-      quantity: positive(d.quantity),
-    })),
+    dishes: dishes.length > 0 ? dishes : insteadOf(read, edits),
     cuisines: model.cuisines.filter((c) => !model.not_cuisines.includes(c)),
     notCuisines: unique([...read.notCuisines, ...model.not_cuisines]),
     courses: model.courses,
