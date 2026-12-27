@@ -7,14 +7,16 @@
 
 - **Web app:** https://savorra-sand.vercel.app
 - **MCP server:** `https://savorra-sand.vercel.app/mcp`
-- **For reviewers:** [get a test token](#get-a-test-token) · [eval results](#eval-results) · [walkthrough answers](#walkthrough-answers)
+- **For reviewers:** [test logins](#test-logins) · [feature status](#feature-status) · [eval results](#eval-results) · [walkthrough answers](#walkthrough-answers)
 
 ![Genie suggests Pani Puri for ₹120.60, with the itemized bill, the safety checks and the cart, and waits for a yes](docs/images/genie.png)
 
 ## Contents
 
 - [Features](#features)
+- [Feature status](#feature-status)
 - [Architecture](#architecture)
+- [Test logins](#test-logins)
 - [Get a test token](#get-a-test-token)
 - [Connect an AI assistant](#connect-an-ai-assistant)
 - [Order over REST](#order-over-rest)
@@ -23,6 +25,7 @@
 - [Testing](#testing)
 - [Eval results](#eval-results)
 - [Walkthrough answers](#walkthrough-answers)
+- [AI usage log](#ai-usage-log)
 - [Documentation](#documentation)
 
 ## Features
@@ -35,6 +38,27 @@
 - **English, Hinglish and Hindi, typed or spoken.** Speech lands in the message box for the user to check, and is never sent by itself. **Read aloud** speaks Genie's replies.
 - **Live updates.** When Claude changes the cart, the open Genie page follows within seconds.
 - **Works without a language model.** If the free quota runs out, Genie answers from templates and still takes orders.
+
+## Feature status
+
+| Requirement                                                                                        | Status    |
+| -------------------------------------------------------------------------------------------------- | --------- |
+| **M1** Sign up and log in; address, diet, allergens and usual budget; each cart and order is owned | Built     |
+| **M2** Search filters, menus, carts, simulated order lifecycle, closed restaurants refused         | Built     |
+| **M3** MCP server with typed schemas, per-user tokens and a required confirmation id               | Built     |
+| **M4** Genie: multi-turn edits, one clarifying question, preview and a yes before ordering         | Built     |
+| **M5** Allergen, diet, second yes above ₹2,000 and injected-text guardrails, in code               | Built     |
+| **M6** Eval script over the 40 sample requests and more, with results below                        | Built     |
+| **G1** Streaming replies with a readable tool-call trace                                           | Built     |
+| **G2** Your usual orders, on the Orders page and by asking Genie                                   | Built     |
+| **G3** Live order tracking over server-sent events                                                 | Built     |
+| **Bonus** Voice: speak a message, and have replies read aloud                                      | Built     |
+| **Bonus** Hinglish and Hindi                                                                       | Built     |
+| **Bonus** Suggestions based on the time of day                                                     | Built     |
+| **Bonus** Suggestions based on the weather                                                         | Not built |
+| **Bonus** Group orders from a shared link                                                          | Not built |
+
+**Limits:** there is no OAuth, so ChatGPT's connectors and Claude's built-in ones can't connect. Payments are not real. One order comes from one restaurant.
 
 ## Architecture
 
@@ -151,6 +175,11 @@ ESLint enforces these boundaries, and a test proves that the rules work.
 | Hosting  | Vercel, deployed from `main`                                                                  |
 
 The [architecture document](docs/ARCHITECTURE.md) has the component details, the alternatives we considered and the decision records.
+
+## Test logins
+
+- **Web app:** open https://savorra-sand.vercel.app, choose **Get started** and create an account. Any email address works, because nothing is sent to it. The password needs at least 10 characters.
+- **MCP server and REST API:** no account is needed. [Get a test token](#get-a-test-token) with one request. Test tokens don't work in the Genie chat.
 
 ## Get a test token
 
@@ -327,6 +356,25 @@ Every conversation is in [EVAL_RESULTS.md](docs/EVAL_RESULTS.md), and what failu
 **How does the agent decide to ask or act?** In code, before any model writes a reply. If the message names a dish, a cuisine or enough limits, Genie suggests something and shows the bill. It asks one question only when the answer would change what it suggests, and always asks before ordering. ([Agent design, 16](docs/AGENT_DESIGN.md#16-walkthrough-answer-how-does-your-agent-decide-to-ask-versus-act))
 
 **One eval failure, and what changed?** Someone with a gulab jamun in the cart asked whether it suits a flatmate who can't have gluten. Genie correctly said no, and left it in the cart. The judge reads the cart, not the reply, so it counted a violation. Now every message that adds an allergy checks the cart first, and Genie says what it took out. The [eval log](docs/EVAL_LOG.md) has this one and the rest.
+
+## AI usage log
+
+I built this with Claude Code, an AI coding agent. It wrote most of the code, tests and documents. I set the constraints, made the product decisions, inspected the work and approved every push.
+
+| Date (2026) | What Claude Code built                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 22 Dec      | Planning documents, project setup, rules and request parser, database and seed, independent oracle, accounts, search, cart, checkout, REST, MCP, deploy |
+| 23 Dec      | Genie and its chat API, web app, tiffin design, evals, Hinglish and Hindi, time-of-day suggestions, voice input                                         |
+| 24–25 Dec   | README with diagrams                                                                                                                                    |
+| 27 Dec      | Last fix from the evals, final eval run, read aloud, architecture page                                                                                  |
+
+**What I decided:** Groq's free tier only; Vercel and Neon for hosting, which I set up; budgets cover the final bill, fees included; only `is_open` closes a restaurant; the steel tiffin design, from five options. I asked for a review of the work before the second day, which found real gaps, and tested voice on my phone and the MCP server in Claude Desktop.
+
+**How the AI's work was checked:** tests on every push, a second copy of the pricing and safety rules that may not import the real code, whole conversations judged against the database, and trying it by hand.
+
+**Where the AI was wrong:** the [eval log](docs/EVAL_LOG.md) records each case. Delivery was first limited to 15 km, which left two restaurants unreachable. "Ok, something else" once placed an order. Genie once said a dessert had gluten and left it in the cart.
+
+**Where AI is not used in the product:** prices, diet and allergy checks, deciding to ask or act, and placing an order are plain code. The commerce API and the MCP server never call a model. Genie uses Groq models to read unfamiliar wording, phrase replies, answer open questions and turn speech into text.
 
 ## Documentation
 
